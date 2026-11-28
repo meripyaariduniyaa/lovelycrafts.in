@@ -333,7 +333,7 @@ function SuccessContent() {
             <Link href="/templates" className="lc-btn-secondary">Browse Templates</Link>
           </div>
         </div>
-        <style jsx>{stateStyles}</style>
+        <style jsx global>{stateStyles}</style>
       </div>
     );
   }
@@ -365,7 +365,7 @@ function SuccessContent() {
             </Link>
           </div>
         </motion.div>
-        <style jsx>{stateStyles}</style>
+        <style jsx global>{stateStyles}</style>
       </div>
     );
   }
@@ -399,7 +399,7 @@ function SuccessContent() {
             </Link>
           </div>
         </motion.div>
-        <style jsx>{stateStyles}</style>
+        <style jsx global>{stateStyles}</style>
       </div>
     );
   }
