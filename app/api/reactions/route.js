@@ -4,7 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request) {
   try {
-    const { noteId, action, reactionEmoji, reactionLabel, reactionMessage } = await request.json();
+    const { noteId, action, reactionEmoji, reactionLabel, reactionMessage, feedbackRating, feedbackEmoji, feedbackComment } = await request.json();
 
     if (!noteId) {
       return NextResponse.json({ error: 'Note ID is required.' }, { status: 400 });
@@ -40,6 +40,21 @@ export async function POST(request) {
       });
 
       return NextResponse.json({ ok: true, reaction: reactionData });
+    }
+
+    if (action === 'creator_feedback') {
+      const feedbackData = {
+        rating: Math.min(5, Math.max(1, Number(feedbackRating) || 5)),
+        emoji: String(feedbackEmoji || '😍').slice(0, 16),
+        comment: String(feedbackComment || '').trim().slice(0, 500),
+        submitted_at: new Date(),
+      };
+
+      await noteRef.update({
+        creator_feedback: feedbackData,
+      });
+
+      return NextResponse.json({ ok: true, feedback: feedbackData });
     }
 
     return NextResponse.json({ error: 'Invalid action.' }, { status: 400 });

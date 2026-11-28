@@ -24,6 +24,16 @@ function PreviewContent() {
   const [note, setNote] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [pricing, setPricing] = useState(null);
+
+  useEffect(() => {
+    fetch('/api/pricing')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && data.pricing) setPricing(data.pricing);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!id) { setLoading(false); return; }
@@ -41,6 +51,8 @@ function PreviewContent() {
   }, [id, router]);
 
   const template = templates.find((item) => item.id === note?.template);
+  const templatePrice = pricing?.[note?.template]?.price ?? template?.price ?? 199;
+  const templateBasePrice = pricing?.[note?.template]?.basePrice ?? template?.basePrice ?? 499;
   if (loading) return <HeartLoader message="Preparing your private preview…" />;
 
   if (!id || !note) return (
@@ -93,6 +105,13 @@ function PreviewContent() {
           <div className="preview-template-icon">{template?.emoji || '🎁'}</div>
           <h2>{template?.title || 'A LovelyCrafts gift'}</h2>
           <p className="recipient-line">Made for <strong>{note.recipient_name || 'someone special'}</strong></p>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '0.5rem' }}>
+            <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#3f3029' }}>₹{templatePrice}</span>
+            {templateBasePrice > templatePrice && (
+              <span style={{ fontSize: '0.9rem', color: '#9c8b7e', textDecoration: 'line-through' }}>₹{templateBasePrice}</span>
+            )}
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#2f6b41', background: '#eaf5eb', padding: '2px 8px', borderRadius: '999px' }}>One-time unlock</span>
+          </div>
           <div className="preview-divider" />
           <ul>
             <li>Personalized with your names, letter and memories</li>

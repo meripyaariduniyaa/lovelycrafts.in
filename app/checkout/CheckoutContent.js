@@ -33,12 +33,20 @@ export default function CheckoutContent() {
   const [message, setMessage] = useState('');
   const [initialQuoteDone, setInitialQuoteDone] = useState(false);
   const quoteLoaded = useRef(false);
+  const retentionChecked = useRef(false);
   const returnChecked = useRef(false);
 
   useEffect(() => {
     if (!noteId) { setLoading(false); return; }
     return onSnapshot(doc(db, 'notes', noteId), (snapshot) => {
-      if (snapshot.exists()) setNote({ id: snapshot.id, ...snapshot.data() });
+      if (snapshot.exists()) {
+        const data = { id: snapshot.id, ...snapshot.data() };
+        setNote(data);
+        const sender = data.custom_details?.sender_name;
+        if (sender) {
+          setBuyerName((prev) => prev || sender);
+        }
+      }
       setLoading(false);
     }, () => setLoading(false));
   }, [noteId]);
@@ -72,15 +80,18 @@ export default function CheckoutContent() {
     fetchQuote(savedCoupon).then(() => setInitialQuoteDone(true)).catch((err) => {
       if (savedCoupon) {
         setCouponCode('');
+        localStorage.removeItem('lc_saved_coupon');
         fetchQuote('').then(() => setInitialQuoteDone(true)).catch((quoteError) => { setError(quoteError.message); setInitialQuoteDone(true); });
         setMessage(err.message);
       } else { setError(err.message); setInitialQuoteDone(true); }
     });
   }, [noteId, note, fetchQuote]);
 
-  // Carry the existing creator referral / retention-coupon behavior into checkout.
+  // Run auto-retention / creator-referral check once per checkout load; never re-apply after user removes a coupon.
   useEffect(() => {
-    if (!noteId || !note || !initialQuoteDone || couponCode || quote?.couponCode) return;
+    if (!noteId || !note || !initialQuoteDone || retentionChecked.current) return;
+    retentionChecked.current = true;
+    if (couponCode || quote?.couponCode) return;
     let active = true;
     fetch('/api/coupons/organic-retention', {
       method: 'POST',
@@ -90,7 +101,7 @@ export default function CheckoutContent() {
       const code = data?.referralCoupon?.code || (data?.eligible ? data?.coupon?.code : '');
       if (active && code) {
         setCouponCode(code);
-        fetchQuote(code).then(() => setMessage(data.hasReferral ? 'Creator offer applied.' : 'Your available gift discount has been applied.'))
+        fetchQuote(code).then(() => setMessage(data.hasReferral ? 'Creator offer applied.' : '10% discount applied to your gift.'))
           .catch((err) => { if (active) setError(err.message); });
       }
     }).catch(() => {});
@@ -137,25 +148,25 @@ export default function CheckoutContent() {
     finally { setCouponBusy(false); }
   }
 
-  async function unlockFreeGift() {
+  async function unlockFreeGift(appliedCouponCode = quote?.couponCode) {
     const response = await fetch('/api/razorpay/verify', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apologyId: noteId, couponCode: quote.couponCode, free: true, buyerName, buyerEmail }),
+      body: JSON.stringify({ apologyId: noteId, couponCode: appliedCouponCode, free: true, buyerName, buyerEmail }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Could not unlock this gift.');
     router.push(`/success?id=${encodeURIComponent(noteId)}`);
   }
 
-  async function payWithRazorpay(preferredMethod) {
+  async function payWithRazorpay(preferredMethod, activeQuote = quote) {
     if (!window.Razorpay) throw new Error('Razorpay is still loading. Please try again.');
     const response = await fetch('/api/razorpay/create-order', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apologyId: noteId, couponCode: quote?.couponCode || '', buyerName, buyerEmail, buyerPhone: phone }),
+      body: JSON.stringify({ apologyId: noteId, couponCode: activeQuote?.couponCode || '', buyerName, buyerEmail, buyerPhone: phone }),
     });
     const order = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(order.error || 'Could not start Razorpay checkout.');
-    if (order.free) return unlockFreeGift();
+    if (!response.ok || order.invalidCoupon) throw new Error(order.error || 'Could not start Razorpay checkout.');
+    if (order.free) return unlockFreeGift(order.couponCode);
 
     const checkout = new window.Razorpay({
       key: order.keyId,
@@ -187,7 +198,7 @@ export default function CheckoutContent() {
     checkout.open();
   }
 
-  async function payWithCashfree() {
+  async function payWithCashfree(activeQuote = quote) {
     if (!window.Cashfree) throw new Error('Cashfree checkout is still loading. Please try again.');
     const cleanPhone = String(phone || '').replace(/\D/g, '');
     if (cleanPhone.length !== 10) {
@@ -195,11 +206,11 @@ export default function CheckoutContent() {
     }
     const response = await fetch('/api/cashfree/create-order', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ noteId, couponCode: quote?.couponCode || '', phone: cleanPhone, buyerName, buyerEmail }),
+      body: JSON.stringify({ noteId, couponCode: activeQuote?.couponCode || '', phone: cleanPhone, buyerName, buyerEmail }),
     });
     const order = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(order.error || 'Could not start Cashfree checkout.');
-    if (order.free) return unlockFreeGift();
+    if (order.free) return unlockFreeGift(order.couponCode);
     const cashfree = window.Cashfree({ mode: order.mode });
     await cashfree.checkout({ paymentSessionId: order.paymentSessionId, redirectTarget: '_self' });
   }
@@ -207,10 +218,14 @@ export default function CheckoutContent() {
   async function continueToPayment(preferredMethod) {
     setBusy(true); setError('');
     try {
-      if (!quote) await fetchQuote(couponCode.trim());
-      if (quote?.free) return await unlockFreeGift();
-      if (gateway === 'razorpay') await payWithRazorpay(preferredMethod);
-      else await payWithCashfree();
+      const trimmedInput = couponCode.trim().toUpperCase();
+      let activeQuote = quote;
+      if (!activeQuote || (trimmedInput && trimmedInput !== (activeQuote.couponCode || '').toUpperCase())) {
+        activeQuote = await fetchQuote(trimmedInput);
+      }
+      if (activeQuote?.free) return await unlockFreeGift(activeQuote.couponCode);
+      if (gateway === 'razorpay') await payWithRazorpay(preferredMethod, activeQuote);
+      else await payWithCashfree(activeQuote);
     } catch (err) { setError(err.message || 'Unable to start payment.'); setBusy(false); }
   }
 
@@ -263,8 +278,20 @@ export default function CheckoutContent() {
             <h2>{template?.title || 'A LovelyCrafts gift'}</h2>
             <p className="summary-to">Made for <strong>{note.recipient_name || 'someone special'}</strong></p>
             <div className="summary-divider" />
+            {quote?.discountPercent > 0 && (
+              <div className="summary-breakdown">
+                <div className="summary-row">
+                  <span>Original price</span>
+                  <span>{formatRupees(quote.baseAmount)}</span>
+                </div>
+                <div className="summary-row summary-row-discount">
+                  <span>Coupon ({quote.couponCode} · {quote.discountPercent}% off)</span>
+                  <span>−{formatRupees(quote.discountAmount ?? (quote.baseAmount - quote.amount))}</span>
+                </div>
+              </div>
+            )}
             <div className="summary-price"><span>Total to pay</span><strong>{formatRupees(quote?.amount)}</strong></div>
-            {quote?.discountPercent > 0 && <p className="summary-saved">{quote.discountPercent}% discount applied</p>}
+            {quote?.discountPercent > 0 && <p className="summary-saved">✓ You save {formatRupees(quote.discountAmount ?? (quote.baseAmount - quote.amount))} ({quote.discountPercent}% off)</p>}
             <ul className="summary-points">
               <li>Private gift link unlocks immediately upon payment</li>
               <li>Your personal message and photos stay with this gift</li>
@@ -395,7 +422,10 @@ export default function CheckoutContent() {
         .summary-divider { border-top: 1px dashed #dfd0c3; margin: 1.2rem 0; }
         .summary-price { display:flex; align-items:center; justify-content:space-between; gap:1rem; color:#746258; }
         .summary-price strong { color:#3f3029; font: 500 2.1rem var(--font-playfair), Georgia, serif; }
-        .summary-saved { color:#39734b; font-size:.82rem; font-weight:700; }
+        .summary-breakdown { display:grid; gap:.4rem; margin-bottom:.65rem; font-size:.86rem; color:#746258; }
+        .summary-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+        .summary-row-discount { color:#2f6b41; font-weight:700; }
+        .summary-saved { color:#39734b; font-size:.82rem; font-weight:700; margin:.35rem 0 0; }
         .summary-points { display:grid; gap:.75rem; padding:0; margin:1.2rem 0 1.5rem; list-style:none; color:#67564b; font-size:.88rem; }
         .summary-points li::before { content:'•'; margin-right:.6rem; color:#b45d50; }
         .edit-gift-link,.checkout-back-links a { color:#963b35; font-weight:700; font-size:.88rem; }

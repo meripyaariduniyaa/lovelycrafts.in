@@ -44,7 +44,7 @@ export async function POST(request) {
       });
 
       if (!couponResult.valid) {
-        return NextResponse.json({ invalidCoupon: true, error: couponResult.error }, { status: 200 });
+        return NextResponse.json({ invalidCoupon: true, error: couponResult.error }, { status: 400 });
       }
 
       appliedCoupon = couponResult;

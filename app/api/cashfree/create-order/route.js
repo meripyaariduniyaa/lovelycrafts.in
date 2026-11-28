@@ -50,6 +50,7 @@ export async function POST(request) {
       creator_id: (quote.creatorId || '').slice(0, 100),
       attribution_source: (quote.attributionSource || '').slice(0, 100),
       discount_percent: String(quote.discountPercent || 0),
+      base_amount: String(quote.baseAmount || quote.amount || 0),
       buyer_name: (buyerName || '').slice(0, 100),
       buyer_email: (buyerEmail || '').slice(0, 100),
       buyer_phone: normalizedPhone,

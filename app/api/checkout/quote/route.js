@@ -20,6 +20,7 @@ export async function POST(request) {
       baseAmount: quote.baseAmount,
       currency: 'INR',
       discountPercent: quote.discountPercent,
+      discountAmount: quote.discountAmount,
       free: quote.free,
       couponCode: quote.couponCode,
       couponId: quote.couponId,

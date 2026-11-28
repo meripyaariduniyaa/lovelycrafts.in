@@ -218,6 +218,100 @@ function CreatePageContent() {
   // Crafting screen note id
   const [createdId, setCreatedId] = useState(null);
   const [editingNoteId, setEditingNoteId] = useState(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  const DRAFT_KEY_PREFIX = 'lc_create_draft_';
+
+  const DEFAULT_FORM_STATE = useMemo(() => ({
+    recipientName: '',
+    senderName: '',
+    relationshipType: '',
+    quotation: '',
+    turningAge: '',
+    birthdayDate: '',
+    cakeType: 'chocolate',
+    balloonMessages: ['', '', '', '', ''],
+    anniversaryDate: '',
+    firstMetDate: '',
+    journey: [{ date: '', memory: '' }, { date: '', memory: '' }, { date: '', memory: '' }],
+    reasons: ['', '', '', '', ''],
+    whatHappenedType: '',
+    originCity: '',
+    destinationCity: '',
+    distanceKm: '',
+    cassettes: [
+      { id: 1, title: 'Tape 01: That First Drive', track: 'Night Memories', note: '' },
+      { id: 2, title: 'Tape 02: 3 AM Whispers', track: 'Late Night Calls', note: '' },
+      { id: 3, title: 'Tape 03: The Rainy Day', track: 'Raindrops & Chai', note: '' },
+      { id: 4, title: 'Tape 04: The Counting Down', track: 'Airport Reunion', note: '' },
+      { id: 5, title: 'Tape 05: Unconditional', track: 'Always My Person', note: '' },
+    ],
+    letter: '',
+    images: [],
+    passcode: '',
+  }), []);
+
+  // Restore local draft for new creations on template selection/load
+  useEffect(() => {
+    if (editNoteParam || editingNoteId || typeof window === 'undefined' || screen !== 'wizard') return;
+    try {
+      const raw = localStorage.getItem(`${DRAFT_KEY_PREFIX}${selectedId}`);
+      if (!raw) {
+        setDraftRestored(false);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed?.form && typeof parsed.form === 'object') {
+        setForm((prev) => ({ ...DEFAULT_FORM_STATE, ...prev, ...parsed.form }));
+        const stepCount = (TEMPLATES.find((t) => t.id === selectedId)?.steps || []).length;
+        if (typeof parsed.stepIndex === 'number' && parsed.stepIndex >= 0 && parsed.stepIndex < stepCount) {
+          setStepIndex(parsed.stepIndex);
+        }
+        if (typeof parsed.maxStepReached === 'number') {
+          setMaxStepReached(Math.min(stepCount - 1, Math.max(0, parsed.maxStepReached)));
+        }
+        setDraftRestored(true);
+      }
+    } catch {
+      // Ignore malformed draft
+    }
+  }, [selectedId, screen, editNoteParam, editingNoteId, DEFAULT_FORM_STATE]);
+
+  // Auto-save draft locally so page refreshes or back-navigation never lose progress
+  useEffect(() => {
+    if (editNoteParam || editingNoteId || typeof window === 'undefined' || screen !== 'wizard') return;
+    const hasContent = Boolean(
+      form.recipientName?.trim() ||
+      form.senderName?.trim() ||
+      form.letter?.trim() ||
+      form.images?.length > 0
+    );
+    if (!hasContent) return;
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(`${DRAFT_KEY_PREFIX}${selectedId}`, JSON.stringify({
+          form,
+          stepIndex,
+          maxStepReached,
+          savedAt: Date.now(),
+        }));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [form, stepIndex, maxStepReached, selectedId, screen, editNoteParam, editingNoteId]);
+
+  const clearLocalDraft = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(`${DRAFT_KEY_PREFIX}${selectedId}`);
+    }
+    setForm(DEFAULT_FORM_STATE);
+    setStepIndex(0);
+    setMaxStepReached(0);
+    setDraftRestored(false);
+    setError('');
+  };
 
   useEffect(() => {
     if (!editNoteParam) return;
@@ -231,6 +325,8 @@ function CreatePageContent() {
       const fill = (values, length) => Array.from({ length }, (_, index) => values?.[index] || '');
       setSelectedId(note.template || templateParam || 'proposal');
       setEditingNoteId(editNoteParam);
+      const editSteps = (TEMPLATES.find((t) => t.id === (note.template || templateParam || 'proposal'))?.steps || []).length;
+      setMaxStepReached(Math.max(0, editSteps - 1));
       setForm((current) => ({
         ...current,
         recipientName: note.recipient_name || '',
@@ -315,6 +411,7 @@ function CreatePageContent() {
       if (selectedId === 'birthday' && !form.turningAge.trim()) return 'Please enter the turning age.';
     }
     if (stepId === 'who_are_they' && !form.relationshipType) return 'Please pick who they are to you.';
+    if (stepId === 'special_dates' && !form.anniversaryDate.trim()) return 'Please enter your anniversary date.';
     if (stepId === 'what_happened' && !form.whatHappenedType) return 'Please select what happened.';
     if (stepId === 'distance_radar') {
       if (!form.originCity?.trim()) return 'Please enter your origin city.';
@@ -428,6 +525,7 @@ function CreatePageContent() {
         const ids = JSON.parse(localStorage.getItem('created_note_ids') || '[]');
         ids.push(docId);
         localStorage.setItem('created_note_ids', JSON.stringify(ids));
+        localStorage.removeItem(`${DRAFT_KEY_PREFIX}${selectedId}`);
       }
 
       setCreatedId(docId);
@@ -669,6 +767,39 @@ function CreatePageContent() {
                 {/* Left Column: Interactive Wizard Desk */}
                 <div className="lc-studio-form-col">
                   <div className="lc-studio-card">
+                    {draftRestored && !editingNoteId && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '8px 12px',
+                        marginBottom: '14px',
+                        borderRadius: '12px',
+                        background: '#f0fdf4',
+                        border: '1px solid #bbf7d0',
+                        color: '#166534',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                      }}>
+                        <span>✓ Draft restored automatically</span>
+                        <button
+                          type="button"
+                          onClick={clearLocalDraft}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#15803d',
+                            textDecoration: 'underline',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            fontSize: '0.76rem',
+                          }}
+                        >
+                          Start fresh
+                        </button>
+                      </div>
+                    )}
                     
                     <AnimatePresence custom={direction} mode="wait">
                       <motion.div

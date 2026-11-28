@@ -35,6 +35,7 @@ export async function POST(request) {
     let effectiveCreatorId = null;
     let effectiveAttributionSource = null;
     let finalDiscountPercent = 0;
+    let finalBaseAmount = 0;
     let finalAmountPaid = 0;
     let method = provider;
     let paymentOrderId = null;
@@ -60,6 +61,7 @@ export async function POST(request) {
       effectiveCreatorId = freeCoupon.creator_id || null;
       effectiveAttributionSource = effectiveCreatorId ? 'coupon' : null;
       finalDiscountPercent = 100;
+      finalBaseAmount = price.pricePaise || 19900;
       method = 'coupon';
     } else {
       if (provider === 'cashfree') {
@@ -106,6 +108,7 @@ export async function POST(request) {
         effectiveCreatorId = tags.creator_id || null;
         effectiveAttributionSource = tags.attribution_source || null;
         finalDiscountPercent = Number(tags.discount_percent) || 0;
+        finalBaseAmount = Number(tags.base_amount) || amountPaise;
         finalAmountPaid = amountPaise;
         if (tags.buyer_name) buyerName = tags.buyer_name;
         else if (providerOrder.customer_details?.customer_name) buyerName = providerOrder.customer_details.customer_name;
@@ -152,6 +155,7 @@ export async function POST(request) {
         effectiveCreatorId = trustedNotes.creatorId || null;
         effectiveAttributionSource = trustedNotes.attributionSource || null;
         finalDiscountPercent = Number(trustedNotes.discountPercent) || 0;
+        finalBaseAmount = Number(trustedNotes.baseAmount) || Number(providerPayment.amount);
         finalAmountPaid = Number(providerPayment.amount);
         // Buyer details from trusted server-side Razorpay notes
         if (trustedNotes.buyerName) buyerName = trustedNotes.buyerName;
@@ -224,6 +228,8 @@ export async function POST(request) {
       coupon_code: normalizedCode,
       coupon_id: effectiveCouponId || null,
       discount_percent: finalDiscountPercent,
+      base_amount: finalBaseAmount || finalAmountPaid,
+      discount_amount: Math.max(0, (finalBaseAmount || finalAmountPaid) - finalAmountPaid),
       final_amount: finalAmountPaid,
       amount_in_rupees: Number(((finalAmountPaid || 0) / 100).toFixed(2)),
       payment_method: method,
