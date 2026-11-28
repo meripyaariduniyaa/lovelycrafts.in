@@ -552,7 +552,11 @@ function SuccessContent() {
                 {orderInfo?.discountPercent > 0 && (
                   <div className="lc-receipt-row lc-discount-row">
                     <span>Coupon ({orderInfo.couponCode || `${orderInfo.discountPercent}% OFF`})</span>
-                    <strong>−{formatRupees(orderInfo.discountAmount)} ({orderInfo.discountPercent}% off)</strong>
+                    <strong>
+                      {orderInfo.discountAmount > 0
+                        ? `−${formatRupees(orderInfo.discountAmount)} (${orderInfo.discountPercent}% off)`
+                        : `${orderInfo.discountPercent}% off`}
+                    </strong>
                   </div>
                 )}
                 <div className="lc-receipt-row lc-total-row">
@@ -653,7 +657,8 @@ function SuccessContent() {
         </div>
       </main>
 
-      <style jsx>{`
+      <style jsx global>{`
+        @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap');
         .lc-success-shell {
           min-height: 100vh;
           background: linear-gradient(180deg, #f8f3eb 0%, #faf6f0 50%, #f4ede4 100%);
@@ -661,7 +666,7 @@ function SuccessContent() {
           font-family: var(--font-inter), 'Inter', sans-serif;
           padding-bottom: 4.5rem;
         }
-        .lc-success-header {
+        .lc-success-shell .lc-success-header {
           position: sticky;
           top: 0;
           z-index: 40;
@@ -671,14 +676,14 @@ function SuccessContent() {
           border-bottom: 1px solid #eadfd2;
           padding: 0.85rem 1.25rem;
         }
-        .lc-header-inner {
+        .lc-success-shell .lc-header-inner {
           max-width: 980px;
           margin: 0 auto;
           display: flex;
           align-items: center;
           justify-content: space-between;
         }
-        .lc-header-back {
+        .lc-success-shell .lc-header-back {
           display: inline-flex;
           align-items: center;
           gap: 6px;
@@ -687,7 +692,7 @@ function SuccessContent() {
           font-size: 0.85rem;
           font-weight: 800;
         }
-        .lc-header-brand {
+        .lc-success-shell .lc-header-brand {
           display: flex;
           align-items: center;
           gap: 6px;
@@ -695,7 +700,7 @@ function SuccessContent() {
           font-size: 0.95rem;
           color: #3f3029;
         }
-        .lc-unlocked-pill {
+        .lc-success-shell .lc-unlocked-pill {
           background: #eaf5eb;
           border: 1px solid #c7e8cc;
           color: #276738;
@@ -704,12 +709,12 @@ function SuccessContent() {
           padding: 4px 10px;
           border-radius: 999px;
         }
-        .lc-success-main {
+        .lc-success-shell .lc-success-main {
           max-width: 980px;
           margin: 0 auto;
           padding: 1.5rem 1.25rem;
         }
-        .lc-hero-card {
+        .lc-success-shell .lc-hero-card {
           background: linear-gradient(145deg, #fffdf9 0%, #fbf6ef 100%);
           border: 1.5px solid #eadfd2;
           border-radius: 28px;
@@ -718,11 +723,11 @@ function SuccessContent() {
           box-shadow: 0 16px 40px rgba(63, 48, 41, 0.07);
           margin-bottom: 1.5rem;
         }
-        .lc-hero-emoji {
+        .lc-success-shell .lc-hero-emoji {
           font-size: 3rem;
           margin-bottom: 0.45rem;
         }
-        .lc-kicker {
+        .lc-success-shell .lc-kicker {
           font-size: 0.72rem;
           font-weight: 800;
           color: #9d382f;
@@ -731,21 +736,24 @@ function SuccessContent() {
           display: block;
           margin-bottom: 0.4rem;
         }
-        .lc-hero-card h1 {
-          font-family: 'Dancing Script', cursive;
-          font-size: clamp(2.1rem, 5vw, 2.7rem);
+        .lc-success-shell .lc-hero-card h1 {
+          font-family: 'Dancing Script', Georgia, serif;
+          font-size: clamp(2.1rem, 5vw, 2.75rem);
+          font-weight: 700;
           color: #3f3029;
           margin: 0 0 0.45rem;
           line-height: 1.15;
+          text-align: center;
         }
-        .lc-hero-sub {
+        .lc-success-shell .lc-hero-sub {
           color: #78695f;
           font-size: 0.92rem;
           line-height: 1.55;
           margin: 0 auto 1.25rem;
           max-width: 460px;
+          text-align: center;
         }
-        .lc-link-box {
+        .lc-success-shell .lc-link-box {
           max-width: 560px;
           margin: 0 auto;
           background: #ffffff;
@@ -757,7 +765,7 @@ function SuccessContent() {
           gap: 10px;
           position: relative;
         }
-        .lc-link-url {
+        .lc-success-shell .lc-link-url {
           font-size: 0.82rem;
           color: #9d382f;
           font-family: monospace;
@@ -768,7 +776,7 @@ function SuccessContent() {
           flex: 1;
           text-align: left;
         }
-        .lc-copy-btn {
+        .lc-success-shell .lc-copy-btn {
           min-height: 42px;
           background: #f8f3eb;
           border: 1px solid #eadfd2;
@@ -781,12 +789,12 @@ function SuccessContent() {
           white-space: nowrap;
           transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
         }
-        .lc-copy-btn.copied {
+        .lc-success-shell .lc-copy-btn.copied {
           background: #ecfdf5;
           border-color: #a7f3d0;
           color: #059669;
         }
-        .lc-copy-toast {
+        .lc-success-shell .lc-copy-toast {
           position: absolute;
           top: -34px;
           right: 12px;
@@ -798,25 +806,25 @@ function SuccessContent() {
           border-radius: 999px;
           box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
         }
-        .lc-success-grid {
+        .lc-success-shell .lc-success-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 1.25rem;
           align-items: start;
         }
-        .lc-col {
+        .lc-success-shell .lc-col {
           display: flex;
           flex-direction: column;
           gap: 1.25rem;
         }
-        .lc-card {
+        .lc-success-shell .lc-card {
           background: #ffffff;
           border: 1.5px solid #eadfd2;
           border-radius: 24px;
           padding: 1.4rem;
           box-shadow: 0 8px 28px rgba(63, 48, 41, 0.04);
         }
-        .lc-card-kicker {
+        .lc-success-shell .lc-card-kicker {
           font-size: 0.72rem;
           font-weight: 800;
           color: #9d382f;
@@ -824,7 +832,7 @@ function SuccessContent() {
           letter-spacing: 0.12em;
           margin-bottom: 0.9rem;
         }
-        .lc-whatsapp-btn {
+        .lc-success-shell .lc-whatsapp-btn {
           width: 100%;
           min-height: 52px;
           display: flex;
@@ -843,15 +851,15 @@ function SuccessContent() {
           margin-bottom: 0.75rem;
           transition: transform 0.15s ease;
         }
-        .lc-whatsapp-btn:active {
+        .lc-success-shell .lc-whatsapp-btn:active {
           transform: scale(0.98);
         }
-        .lc-btn-grid {
+        .lc-success-shell .lc-btn-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 8px;
         }
-        .lc-action-btn {
+        .lc-success-shell .lc-action-btn {
           padding: 11px 12px;
           border-radius: 12px;
           background: #fffdf9;
@@ -865,21 +873,22 @@ function SuccessContent() {
           align-items: center;
           justify-content: center;
           gap: 6px;
+          box-sizing: border-box;
         }
-        .lc-action-accent {
+        .lc-success-shell .lc-action-accent {
           background: #f8f3eb;
           color: #9d382f;
         }
-        .lc-action-muted {
+        .lc-success-shell .lc-action-muted {
           color: #78695f;
           font-weight: 600;
         }
-        .lc-downloads-grid {
+        .lc-success-shell .lc-downloads-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 12px;
         }
-        .lc-download-tile {
+        .lc-success-shell .lc-download-tile {
           background: #fffdf9;
           border: 1px solid #eadfd2;
           border-radius: 16px;
@@ -891,28 +900,28 @@ function SuccessContent() {
           justify-content: space-between;
           gap: 8px;
         }
-        .lc-qr-thumb {
+        .lc-success-shell .lc-qr-thumb {
           width: 88px;
           height: 88px;
           border-radius: 10px;
           border: 1px solid #eadfd2;
         }
-        .lc-qr-placeholder {
+        .lc-success-shell .lc-qr-placeholder {
           width: 88px;
           height: 88px;
           border-radius: 10px;
           background: #f8f3eb;
         }
-        .lc-poster-icon {
+        .lc-success-shell .lc-poster-icon {
           font-size: 2.3rem;
           margin: 12px 0;
         }
-        .lc-tile-title {
+        .lc-success-shell .lc-tile-title {
           font-size: 0.82rem;
           font-weight: 800;
           color: #3f3029;
         }
-        .lc-tile-btn {
+        .lc-success-shell .lc-tile-btn {
           width: 100%;
           padding: 8px 10px;
           border-radius: 8px;
@@ -923,13 +932,13 @@ function SuccessContent() {
           font-weight: 700;
           cursor: pointer;
         }
-        .lc-receipt-rows {
+        .lc-success-shell .lc-receipt-rows {
           display: flex;
           flex-direction: column;
           gap: 0.65rem;
           margin-bottom: 1rem;
         }
-        .lc-receipt-row {
+        .lc-success-shell .lc-receipt-row {
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -937,19 +946,19 @@ function SuccessContent() {
           font-size: 0.84rem;
           color: #78695f;
         }
-        .lc-receipt-row strong {
+        .lc-success-shell .lc-receipt-row strong {
           color: #3f3029;
         }
-        .lc-discount-row strong {
+        .lc-success-shell .lc-discount-row strong {
           color: #276738;
         }
-        .lc-total-row {
+        .lc-success-shell .lc-total-row {
           border-top: 1px dashed #eadfd2;
           padding-top: 0.65rem;
           font-size: 0.92rem;
           color: #3f3029;
         }
-        .lc-code {
+        .lc-success-shell .lc-code {
           font-family: monospace;
           font-size: 0.78rem;
           background: #f8f3eb;
@@ -957,7 +966,7 @@ function SuccessContent() {
           border-radius: 6px;
           color: #3f3029;
         }
-        .lc-invoice-link {
+        .lc-success-shell .lc-invoice-link {
           display: flex;
           align-items: center;
           justify-content: center;
@@ -970,19 +979,19 @@ function SuccessContent() {
           font-weight: 800;
           text-decoration: none;
         }
-        .lc-tracker-card {
+        .lc-success-shell .lc-tracker-card {
           background: linear-gradient(135deg, #f2f9f3 0%, #ebf5ee 100%);
           border: 1.5px solid #c7e8cc;
           border-radius: 24px;
           padding: 1.4rem;
         }
-        .lc-tracker-head {
+        .lc-success-shell .lc-tracker-head {
           display: flex;
           align-items: center;
           gap: 12px;
           margin-bottom: 0.9rem;
         }
-        .lc-tracker-icon {
+        .lc-success-shell .lc-tracker-icon {
           width: 40px;
           height: 40px;
           border-radius: 50%;
@@ -991,21 +1000,22 @@ function SuccessContent() {
           align-items: center;
           justify-content: center;
           font-size: 1.2rem;
+          flex-shrink: 0;
         }
-        .lc-tracker-kicker {
+        .lc-success-shell .lc-tracker-kicker {
           font-size: 0.7rem;
           font-weight: 800;
           color: #1f6634;
           text-transform: uppercase;
           letter-spacing: 0.1em;
         }
-        .lc-tracker-head h2 {
+        .lc-success-shell .lc-tracker-head h2 {
           font-size: 1.05rem;
           font-weight: 800;
           color: #164e27;
           margin: 2px 0 0;
         }
-        .lc-status-pill {
+        .lc-success-shell .lc-status-pill {
           background: #ffffff;
           border: 1px solid #c7e8cc;
           border-radius: 12px;
@@ -1018,20 +1028,20 @@ function SuccessContent() {
           color: #3f3029;
           margin-bottom: 0.9rem;
         }
-        .lc-dot {
+        .lc-success-shell .lc-dot {
           width: 9px;
           height: 9px;
           border-radius: 50%;
           background: #a89d95;
           flex-shrink: 0;
         }
-        .lc-dot.viewed {
+        .lc-success-shell .lc-dot.viewed {
           background: #16a34a;
         }
-        .lc-dot.reacted {
+        .lc-success-shell .lc-dot.reacted {
           background: #9d382f;
         }
-        .lc-dashboard-btn {
+        .lc-success-shell .lc-dashboard-btn {
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1043,19 +1053,19 @@ function SuccessContent() {
           font-weight: 800;
           text-decoration: none;
         }
-        .lc-feedback-title {
+        .lc-success-shell .lc-feedback-title {
           font-size: 0.98rem;
           font-weight: 800;
           color: #3f3029;
           margin: 0 0 0.8rem;
         }
-        .lc-emoji-row {
+        .lc-success-shell .lc-emoji-row {
           display: grid;
           grid-template-columns: repeat(4, 1fr);
           gap: 8px;
           margin-bottom: 0.75rem;
         }
-        .lc-emoji-btn {
+        .lc-success-shell .lc-emoji-btn {
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -1069,14 +1079,14 @@ function SuccessContent() {
           font-weight: 700;
           color: #514238;
         }
-        .lc-emoji-btn.active {
+        .lc-success-shell .lc-emoji-btn.active {
           border-color: #9d382f;
           background: #fff1f2;
         }
-        .lc-emoji-char {
+        .lc-success-shell .lc-emoji-char {
           font-size: 1.45rem;
         }
-        .lc-feedback-input {
+        .lc-success-shell .lc-feedback-input {
           width: 100%;
           padding: 10px 12px;
           border-radius: 10px;
@@ -1086,7 +1096,7 @@ function SuccessContent() {
           background: #fffdf9;
           box-sizing: border-box;
         }
-        .lc-feedback-done {
+        .lc-success-shell .lc-feedback-done {
           display: flex;
           align-items: center;
           gap: 12px;
@@ -1097,15 +1107,15 @@ function SuccessContent() {
           font-size: 0.84rem;
           color: #166534;
         }
-        .lc-feedback-done span {
+        .lc-success-shell .lc-feedback-done span {
           font-size: 1.8rem;
         }
-        .lc-feedback-done p {
+        .lc-success-shell .lc-feedback-done p {
           margin: 2px 0 0;
           font-size: 0.78rem;
           color: #15803d;
         }
-        .lc-error-banner {
+        .lc-success-shell .lc-error-banner {
           background: #fff1f0;
           border: 1px solid #fed7d7;
           color: #9d382f;
@@ -1115,26 +1125,26 @@ function SuccessContent() {
           font-weight: 600;
           margin-bottom: 0.85rem;
         }
-        .lc-footer-cta {
+        .lc-success-shell .lc-footer-cta {
           text-align: center;
           margin-top: 2rem;
         }
-        .lc-footer-cta a {
+        .lc-success-shell .lc-footer-cta a {
           color: #78695f;
           font-size: 0.86rem;
           font-weight: 600;
           text-decoration: none;
         }
         @media (max-width: 760px) {
-          .lc-success-grid {
+          .lc-success-shell .lc-success-grid {
             grid-template-columns: 1fr;
           }
-          .lc-emoji-row {
+          .lc-success-shell .lc-emoji-row {
             grid-template-columns: repeat(2, 1fr);
           }
         }
         @media (prefers-reduced-motion: reduce) {
-          .lc-whatsapp-btn, .lc-copy-btn {
+          .lc-success-shell .lc-whatsapp-btn, .lc-success-shell .lc-copy-btn {
             transition: none;
           }
         }
