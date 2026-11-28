@@ -2,7 +2,14 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { playSfx } from '@/lib/sfx';
+import { triggerHaptic } from '@/lib/haptics';
+import { springs } from '@/lib/motion';
 import PolaroidStack from '../common/PolaroidStack';
+import { BUBU_MEMES, BubuSticker, ReactionMemeStrip } from '../common/MemeStickers';
+import ExperienceAudioToggle from '../common/ExperienceAudioToggle';
+import EmojiReactionBurst from '../common/EmojiReactionBurst';
+import ConfettiOverlay from '../common/ConfettiOverlay';
 
 /* ─────────────────────────────────────────────────────────
    BIRTHDAY EXPERIENCE
@@ -71,6 +78,8 @@ export default function BirthdayExperience({ note, isPreview = false, onReachEnd
         @keyframes leaf-fall { 0%{transform:translateY(-20px) rotate(0) scale(0.5);opacity:0} 20%{opacity:1} 100%{transform:translateY(100vh) rotate(360deg) scale(0.8);opacity:0} }
       `}</style>
 
+      <ExperienceAudioToggle accentColor="#f59e0b" />
+
       <AnimatePresence mode="wait">
         {scene === 1 && <SceneSplash key="s1" name={name} onNext={goNext} isPreview={isPreview} />}
         {scene === 2 && <SceneHBDFull key="s2" name={name} turningAge={turningAge} onNext={goNext} />}
@@ -92,14 +101,20 @@ export default function BirthdayExperience({ note, isPreview = false, onReachEnd
 function SceneSplash({ name, onNext, isPreview = false }) {
   const [thrown, setThrown] = useState(false);
   const [burst, setBurst] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
 
   const handleThrow = () => {
     if (thrown) return;
     setThrown(true);
+    playSfx('pop');
+    triggerHaptic('medium');
     setTimeout(() => {
       setBurst(true);
-      setTimeout(onNext, 1200);
-    }, 600);
+      setBurstKey((k) => k + 1);
+      playSfx('fanfare');
+      triggerHaptic('success');
+      setTimeout(onNext, 1150);
+    }, 550);
   };
 
   return (
@@ -151,8 +166,13 @@ function SceneSplash({ name, onNext, isPreview = false }) {
         ✨ Tap to Start Celebration ✨
       </motion.p>
 
+      <div style={{ marginBottom: isPreview ? '0.6rem' : '1rem' }}>
+        <BubuSticker src={BUBU_MEMES.birthdayDance} caption="Party mode ON! 🎉" size={isPreview ? 82 : 100} loading="eager" />
+      </div>
+
       {/* Target SVG Heart Box */}
-      <div style={{ position: 'relative', width: 160, height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: isPreview ? '1.5rem' : '3rem' }}>
+      <div style={{ position: 'relative', width: 160, height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: isPreview ? '1.25rem' : '2.25rem' }}>
+        <EmojiReactionBurst burstKey={burstKey} emojis={['🎂', '🎉', '💖', '✨']} count={12} />
         <motion.div
           animate={{ scale: [1, 1.4, 1], opacity: [0.3, 0.7, 0.3] }}
           transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
@@ -223,6 +243,7 @@ function SceneSplash({ name, onNext, isPreview = false }) {
 /* ── SCENE 2: Full-screen Happy Birthday Banner ── */
 function SceneHBDFull({ name, turningAge, onNext }) {
   useEffect(() => {
+    playSfx('fanfare');
     const timer = setTimeout(onNext, 4200);
     return () => clearTimeout(timer);
   }, [onNext]);
@@ -244,13 +265,16 @@ function SceneHBDFull({ name, turningAge, onNext }) {
         overflow: 'hidden',
       }}
     >
+      <ConfettiOverlay active mode="confetti" colors={['#fef08a', '#fbbf24', '#ffffff', '#fda4af']} count={40} />
       <motion.div
-        initial={{ scale: 0.8, opacity: 0 }}
+        initial={{ scale: 0.88, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.8, type: 'spring' }}
-        style={{ textAlign: 'center', padding: '2rem' }}
+        transition={{ duration: 0.65, ...springs.bouncy }}
+        style={{ textAlign: 'center', padding: '2rem', position: 'relative', zIndex: 2 }}
       >
-        <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>🎉</div>
+        <div style={{ marginBottom: '0.85rem' }}>
+          <BubuSticker src={BUBU_MEMES.partyBears} size={108} loading="eager" />
+        </div>
         <h1
           style={{
             fontFamily: "'Dancing Script', cursive",
@@ -285,7 +309,10 @@ function SceneGoldTree({ name, onNext }) {
 
   useEffect(() => {
     const t1 = setTimeout(() => setPhase(1), 300);
-    const t2 = setTimeout(() => setPhase(2), 1200);
+    const t2 = setTimeout(() => {
+      setPhase(2);
+      playSfx('sparkle');
+    }, 1200);
     const t3 = setTimeout(onNext, 4500);
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
   }, [onNext]);
@@ -363,7 +390,7 @@ function SceneGoldTree({ name, onNext }) {
               <motion.g
                 key={leaf.id}
                 transform={`translate(${leaf.x}, ${leaf.y}) scale(${leaf.scale})`}
-                initial={{ opacity: 0, scale: 0 }}
+                initial={{ opacity: 0, scale: 0.88 }}
                 animate={{ opacity: 1, scale: leaf.scale }}
                 transition={{ delay: i * 0.05, type: 'spring', stiffness: 260, damping: 14 }}
               >
@@ -403,7 +430,11 @@ function SceneGoldTree({ name, onNext }) {
 
 /* ── SCENE 4: Name Reveal ── */
 function SceneNameReveal({ name, turningAge, onNext }) {
-  useEffect(() => { const t = setTimeout(onNext, 3500); return () => clearTimeout(t); }, [onNext]);
+  useEffect(() => {
+    playSfx('chime');
+    const t = setTimeout(onNext, 3500);
+    return () => clearTimeout(t);
+  }, [onNext]);
 
   return (
     <motion.div
@@ -411,22 +442,24 @@ function SceneNameReveal({ name, turningAge, onNext }) {
       style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 50%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem' }}
     >
       <div style={{ textAlign: 'center' }}>
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200, delay: 0.2 }} style={{ fontSize: '3rem', marginBottom: '1rem' }}>✨</motion.div>
+        <div style={{ marginBottom: '0.75rem' }}>
+          <BubuSticker src={BUBU_MEMES.birthdayCake} caption="Make a wish! 🎂" size={100} />
+        </div>
         <motion.h1
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
-          style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2.5rem, 8vw, 4.5rem)', color: '#fff', margin: '0 0 0.5rem', lineHeight: 1.15 }}
+          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+          style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2.5rem, 8vw, 4.5rem)', color: '#1c1917', margin: '0 0 0.5rem', lineHeight: 1.15 }}
         >
           Happy Birthday,
         </motion.h1>
         <motion.h2
-          initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.8, type: 'spring', stiffness: 200 }}
-          style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2.5rem, 9vw, 5rem)', background: 'linear-gradient(135deg,#f59e0b,#fbbf24,#fde68a)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', margin: '0', lineHeight: 1.1 }}
+          initial={{ opacity: 0, scale: 0.88 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.45, ...springs.bouncy }}
+          style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2.5rem, 9vw, 5rem)', background: 'linear-gradient(135deg,#f59e0b,#d97706,#be123c)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', margin: '0', lineHeight: 1.1 }}
         >
           {name}! 🎂
         </motion.h2>
         {turningAge && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.3 }} style={{ color: '#94a3b8', fontSize: '1.1rem', marginTop: '1rem' }}>
-            You're turning {turningAge} and you're absolutely glowing ✨
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.85 }} style={{ color: '#78716c', fontSize: '1.1rem', marginTop: '1rem', fontWeight: 600 }}>
+            You&apos;re turning {turningAge} and you&apos;re absolutely glowing ✨
           </motion.p>
         )}
       </div>
@@ -585,15 +618,26 @@ function SceneVideo({ name, onNext }) {
 /* ── SCENE 6: Make a Wish ── */
 function SceneWish({ name, onNext }) {
   const [wished, setWished] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+
+  const handleWish = () => {
+    setWished(true);
+    setBurstKey((k) => k + 1);
+    playSfx('candleBlow');
+    setTimeout(() => playSfx('sparkle'), 220);
+    triggerHaptic('success');
+    setTimeout(onNext, 2200);
+  };
 
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 30%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem', position: 'relative', overflow: 'hidden' }}
     >
+      <EmojiReactionBurst burstKey={burstKey} emojis={['🌟', '✨', '💫', '🎂']} count={12} />
       {/* Stars */}
       {Array.from({ length: 30 }, (_, i) => (
-        <div key={i} style={{ position: 'absolute', left: `${(i * 37) % 100}%`, top: `${(i * 61) % 100}%`, width: 2 + (i % 3), height: 2 + (i % 3), borderRadius: '50%', background: '#fff', opacity: 0.3 + (i % 5) * 0.1 }} />
+        <div key={i} style={{ position: 'absolute', left: `${(i * 37) % 100}%`, top: `${(i * 61) % 100}%`, width: 2 + (i % 3), height: 2 + (i % 3), borderRadius: '50%', background: '#d97706', opacity: 0.2 + (i % 5) * 0.08 }} />
       ))}
 
       {/* Shooting star */}
@@ -608,27 +652,27 @@ function SceneWish({ name, onNext }) {
         </motion.div>
       )}
 
-      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }} style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
+      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
         <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>🌠</div>
-        <h2 style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(1.8rem, 6vw, 2.8rem)', color: '#fff', margin: '0 0 0.5rem' }}>
+        <h2 style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(1.8rem, 6vw, 2.8rem)', color: '#1c1917', margin: '0 0 0.5rem' }}>
           Close your eyes, {name}...
         </h2>
-        <p style={{ color: '#94a3b8', fontSize: '0.95rem', marginBottom: '2rem', lineHeight: 1.6 }}>
-          Make a wish on this shooting star. Whatever you wish for — it's coming true. ✨
+        <p style={{ color: '#57534e', fontSize: '0.95rem', marginBottom: '2rem', lineHeight: 1.6 }}>
+          Make a wish on this shooting star. Whatever you wish for — it&apos;s coming true. ✨
         </p>
 
         {!wished ? (
           <motion.button
             whileHover={{ scale: 1.05, boxShadow: '0 0 30px rgba(251,191,36,0.5)' }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => { setWished(true); setTimeout(onNext, 2200); }}
+            onClick={handleWish}
             style={{ padding: '16px 40px', borderRadius: '50px', background: 'linear-gradient(135deg,#fbbf24,#f59e0b)', border: 'none', color: '#fff', fontSize: '1.05rem', fontWeight: 700, cursor: 'pointer' }}
           >
             🌟 Make a Wish!
           </motion.button>
         ) : (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ textAlign: 'center' }}>
-            <p style={{ color: '#fde68a', fontSize: '1.1rem', fontFamily: "'Dancing Script', cursive" }}>Wish sent to the universe! ✨</p>
+          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} style={{ textAlign: 'center' }}>
+            <BubuSticker src={BUBU_MEMES.blowHearts} caption="Wish sent to the universe! ✨" size={96} loading="eager" />
           </motion.div>
         )}
       </motion.div>
@@ -665,24 +709,49 @@ function BalloonSVG({ mainColor, width = 80, height = 95 }) {
 /* ── SCENE 7: Balloon Pop (Transparent Vector SVG Balloons) ── */
 function SceneBalloons({ messages, onNext }) {
   const [popped, setPopped] = useState(new Set());
+  const [burstKey, setBurstKey] = useState(0);
+  const [lastMeme, setLastMeme] = useState(null);
   const balloonColors = ['#f43f5e', '#f59e0b', '#a855f7', '#06b6d4', '#10b981'];
+  const balloonMemes = [
+    BUBU_MEMES.happySmile,
+    BUBU_MEMES.fingerGuns,
+    BUBU_MEMES.blowHearts,
+    BUBU_MEMES.partyBears,
+    BUBU_MEMES.cuteDance,
+  ];
   const validMessages = messages.filter(Boolean);
   const allPopped = popped.size >= validMessages.length;
 
   const handlePop = (i) => {
-    setPopped((prev) => new Set([...prev, i]));
+    const nextSet = new Set([...popped, i]);
+    setPopped(nextSet);
+    setBurstKey((k) => k + 1);
+    setLastMeme(balloonMemes[i % balloonMemes.length]);
+    triggerHaptic('medium');
+    if (nextSet.size >= validMessages.length) {
+      playSfx('fanfare');
+    } else {
+      playSfx('pop');
+    }
   };
 
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 40%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem' }}
+      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 40%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem', position: 'relative' }}
     >
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ color: '#94a3b8', fontSize: '0.85rem', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+      <EmojiReactionBurst burstKey={burstKey} emojis={['🎈', '🎉', '✨', '💛']} count={10} />
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ color: '#78716c', fontSize: '0.85rem', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center', fontWeight: 700 }}>
         <span>🎈</span>
         <span>Pop the Balloons!</span>
       </motion.div>
-      <p style={{ color: '#64748b', fontSize: '0.88rem', marginBottom: '2rem' }}>Each balloon has a hidden message inside</p>
+      <p style={{ color: '#57534e', fontSize: '0.88rem', marginBottom: '1.25rem' }}>Each balloon has a hidden message inside</p>
+
+      {lastMeme && (
+        <div style={{ marginBottom: '1.25rem' }}>
+          <BubuSticker key={lastMeme} src={lastMeme} size={84} loading="eager" />
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', justifyContent: 'center', maxWidth: '380px', marginBottom: '2rem' }}>
         {validMessages.map((msg, i) => (
@@ -694,17 +763,17 @@ function SceneBalloons({ messages, onNext }) {
                   whileHover={{ y: -8, scale: 1.1, rotate: [-2, 2, -2] }}
                   whileTap={{ scale: 1.25 }}
                   onClick={() => handlePop(i)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'block', margin: '0 auto' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'block', margin: '0 auto', touchAction: 'manipulation' }}
                 >
                   <BalloonSVG mainColor={balloonColors[i % 5]} />
                 </motion.button>
               ) : (
                 <motion.div
                   key="message"
-                  initial={{ scale: 0, opacity: 0 }}
+                  initial={{ scale: 0.88, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-                  style={{ background: `${balloonColors[i % 5]}20`, border: `1.5px solid ${balloonColors[i % 5]}55`, borderRadius: '12px', padding: '10px 8px', fontSize: '0.78rem', color: '#fff', fontWeight: 600, lineHeight: 1.4 }}
+                  transition={springs.bouncy}
+                  style={{ background: '#1c1917', border: `1.5px solid ${balloonColors[i % 5]}`, borderRadius: '12px', padding: '10px 8px', fontSize: '0.78rem', color: '#fff', fontWeight: 600, lineHeight: 1.4 }}
                 >
                   {msg}
                 </motion.div>
@@ -719,7 +788,7 @@ function SceneBalloons({ messages, onNext }) {
           <motion.button
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
             whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}
-            onClick={onNext}
+            onClick={() => { playSfx('whoosh'); triggerHaptic('selection'); onNext(); }}
             style={{ padding: '15px 36px', borderRadius: '50px', background: 'linear-gradient(135deg,#a855f7,#7c3aed)', border: 'none', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer' }}
           >
             📸 See our memories →
@@ -832,11 +901,19 @@ function SceneMemories({ photos, name, onNext }) {
 /* ── SCENE 9: Envelope ── */
 function SceneEnvelope({ onOpen }) {
   const [opening, setOpening] = useState(false);
-  const handleOpen = () => { setOpening(true); setTimeout(onOpen, 1200); };
+  const [burstKey, setBurstKey] = useState(0);
+  const handleOpen = () => {
+    setOpening(true);
+    setBurstKey((k) => k + 1);
+    playSfx('waxSeal');
+    triggerHaptic('medium');
+    setTimeout(onOpen, 1200);
+  };
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 50%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem' }}>
+      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 50%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem', position: 'relative' }}>
+      <EmojiReactionBurst burstKey={burstKey} emojis={['💌', '🎂', '✨', '💛']} count={10} />
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} style={{ color: '#94a3b8', fontSize: '0.85rem', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '1.5rem' }}>
         A special letter for you 💌
       </motion.p>
@@ -891,12 +968,17 @@ function SceneLetter({ letter, senderName, name, onNext }) {
           )}
         </div>
         {done && (
-          <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }}
-            whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-            onClick={onNext}
-            style={{ width: '100%', marginTop: '1.25rem', padding: '15px', borderRadius: '16px', background: 'linear-gradient(135deg,#f59e0b,#b45309)', border: 'none', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer' }}>
-            🎉 One Last Surprise →
-          </motion.button>
+          <>
+            <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
+              <BubuSticker src={BUBU_MEMES.cuteBirthday} caption="You deserve the best! 🎂" size={88} />
+            </div>
+            <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}
+              whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+              onClick={() => { playSfx('whoosh'); triggerHaptic('selection'); onNext(); }}
+              style={{ width: '100%', marginTop: '1.25rem', padding: '15px', borderRadius: '16px', background: 'linear-gradient(135deg,#f59e0b,#b45309)', border: 'none', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer' }}>
+              🎉 One Last Surprise →
+            </motion.button>
+          </>
         )}
       </motion.div>
     </motion.div>
@@ -905,38 +987,35 @@ function SceneLetter({ letter, senderName, name, onNext }) {
 
 /* ── SCENE FINAL: Happy Birthday again ── */
 function SceneFinal({ name, turningAge, onEnd, reactUrl }) {
-  const confetti = Array.from({ length: 50 }, (_, i) => ({
-    id: i, left: `${(i * 23 + 3) % 100}%`, delay: `${(i * 0.05).toFixed(2)}s`,
-    dur: `${2 + (i % 5) * 0.4}s`, color: ['#fbbf24', '#f43f5e', '#a855f7', '#38bdf8', '#4ade80', '#fff'][i % 6],
-    size: 8 + (i % 5) * 4,
-  }));
+  useEffect(() => {
+    playSfx('fanfare');
+  }, []);
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 40%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
-      {confetti.map((c) => (
-        <div key={c.id} style={{ position: 'absolute', top: 0, left: c.left, fontSize: c.size, color: c.color, animation: `confettiFall ${c.dur} ${c.delay} ease-in infinite`, pointerEvents: 'none' }}>
-          {['■', '●', '★'][c.id % 3]}
+      <ConfettiOverlay active mode="confetti" colors={['#fbbf24', '#f43f5e', '#a855f7', '#38bdf8', '#4ade80', '#d97706']} count={44} />
+      <motion.div initial={{ scale: 0.88, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2, ...springs.bouncy }} style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
+        <div style={{ marginBottom: '0.85rem' }}>
+          <BubuSticker src={BUBU_MEMES.birthdayConfetti} caption="Happy Birthday!! 🎊" size={112} loading="eager" />
         </div>
-      ))}
-      <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, delay: 0.3 }} style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
-        <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>🎊</div>
-        <h1 style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2rem, 7vw, 3.5rem)', color: '#fde68a', margin: '0 0 0.5rem', textShadow: '0 4px 20px rgba(251,191,36,0.5)' }}>
+        <h1 style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2rem, 7vw, 3.5rem)', color: '#b45309', margin: '0 0 0.5rem', textShadow: '0 4px 20px rgba(251,191,36,0.3)' }}>
           Happy Birthday, {name}! 🎂
         </h1>
         {turningAge && (
-          <p style={{ color: '#fbbf24', fontSize: '1rem', marginBottom: '2rem' }}>Cheers to {turningAge} years of being absolutely wonderful! 🥳</p>
+          <p style={{ color: '#d97706', fontSize: '1rem', marginBottom: '1.25rem', fontWeight: 600 }}>Cheers to {turningAge} years of being absolutely wonderful! 🥳</p>
         )}
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }}
-          style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '16px', padding: '1rem 1.5rem', marginBottom: '2rem', fontSize: '1rem', color: '#94a3b8' }}>
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}
+          style={{ background: 'rgba(28, 25, 23, 0.06)', borderRadius: '16px', padding: '0.9rem 1.4rem', marginBottom: '1.25rem', fontSize: '0.96rem', color: '#44403c', fontWeight: 600 }}>
           May your WiFi be strong and your coffee be hot ☕📶
         </motion.div>
+        <ReactionMemeStrip mood="party" size={70} />
         {onEnd && (
-          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }}
+          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}
             whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-            onClick={onEnd}
+            onClick={() => { triggerHaptic('success'); onEnd(); }}
             id="birthday-final-wrap-btn"
-            style={{ padding: '16px 40px', borderRadius: '50px', background: 'linear-gradient(135deg,#f59e0b,#b45309)', border: 'none', color: '#fff', fontSize: '1.05rem', fontWeight: 800, cursor: 'pointer', boxShadow: '0 10px 30px rgba(245,158,11,0.4)', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            style={{ marginTop: '1.25rem', padding: '16px 40px', borderRadius: '50px', background: 'linear-gradient(135deg,#f59e0b,#b45309)', border: 'none', color: '#fff', fontSize: '1.05rem', fontWeight: 800, cursor: 'pointer', boxShadow: '0 10px 30px rgba(245,158,11,0.4)', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
             <span>🎂 That&apos;s a wrap! • Share Reaction 💌</span>
           </motion.button>
         )}

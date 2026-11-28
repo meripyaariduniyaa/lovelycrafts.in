@@ -3,7 +3,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { playSfx } from '@/lib/sfx';
+import { triggerHaptic } from '@/lib/haptics';
 import PolaroidStack from '../common/PolaroidStack';
+import { BUBU_MEMES, BubuSticker, ReactionMemeStrip } from '../common/MemeStickers';
+import ExperienceAudioToggle from '../common/ExperienceAudioToggle';
+import EmojiReactionBurst from '../common/EmojiReactionBurst';
 
 /**
  * 🌌 I MISS YOU — Celestial Memory Bridge
@@ -49,8 +53,8 @@ export default function IMissYouExperience({ note, isPreview = false, onReachEnd
     { id: 5, title: 'Tape 05: Unconditional', track: 'Always My Person', note: 'Miles mean so little when someone means so much. See you sooner than you think.' },
   ];
 
-  const cassettes = customDetails.cassettes && customDetails.cassettes.length > 0 
-    ? customDetails.cassettes 
+  const cassettes = customDetails.cassettes && customDetails.cassettes.length > 0
+    ? customDetails.cassettes
     : defaultCassettes;
 
   useEffect(() => {
@@ -113,7 +117,7 @@ export default function IMissYouExperience({ note, isPreview = false, onReachEnd
           background: rgba(255, 255, 255, 0.15);
           flex: 1;
           max-width: 60px;
-          transition: all 0.3s ease;
+          transition: background-color 0.3s ease, box-shadow 0.3s ease;
         }
 
         .chapter-dot.active {
@@ -147,7 +151,7 @@ export default function IMissYouExperience({ note, isPreview = false, onReachEnd
           justify-content: center;
           gap: 8px;
           box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
-          transition: all 0.2s ease;
+          transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.2s cubic-bezier(0.23, 1, 0.32, 1);
           width: 100%;
         }
 
@@ -184,6 +188,7 @@ export default function IMissYouExperience({ note, isPreview = false, onReachEnd
       `}</style>
 
       <div className="stardust-bg" />
+      <ExperienceAudioToggle accentColor="#818cf8" />
 
       <div className="experience-container">
         {/* Progress Stepper */}
@@ -207,6 +212,7 @@ export default function IMissYouExperience({ note, isPreview = false, onReachEnd
               timeDifference={timeDifference}
               onNext={() => {
                 playSfx('whoosh');
+                triggerHaptic('selection');
                 setChapter(2);
               }}
             />
@@ -219,6 +225,7 @@ export default function IMissYouExperience({ note, isPreview = false, onReachEnd
               cassettes={cassettes}
               onNext={() => {
                 playSfx('sparkle');
+                triggerHaptic('selection');
                 setChapter(3);
               }}
             />
@@ -232,6 +239,7 @@ export default function IMissYouExperience({ note, isPreview = false, onReachEnd
               distanceKm={distanceKm}
               onNext={() => {
                 playSfx('sparkle');
+                triggerHaptic('selection');
                 setChapter(4);
               }}
             />
@@ -297,7 +305,11 @@ function Chapter1Radar({ recipientName, originCity, destinationCity, distanceKm,
         </span>
       </div>
 
-      <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: '0 0 6px 0', background: 'linear-gradient(135deg, #ffffff, #c7d2fe)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <div style={{ marginBottom: '12px' }}>
+        <BubuSticker src={BUBU_MEMES.waitingByWindow} caption="Counting the miles..." size={96} loading="eager" />
+      </div>
+
+      <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: '0 0 6px 0', background: 'linear-gradient(135deg, #6366f1, #a855f7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Across The Distance
       </h1>
       <p style={{ fontSize: '0.9rem', color: '#94a3b8', margin: '0 0 24px 0' }}>
@@ -419,6 +431,7 @@ function Chapter2Cassettes({ recipientName, cassettes, onNext }) {
               key={tape.id || idx}
               onClick={() => {
                 playSfx('cassetteClick');
+                triggerHaptic('light');
                 setActiveTape(idx);
               }}
               style={{
@@ -430,7 +443,7 @@ function Chapter2Cassettes({ recipientName, cassettes, onNext }) {
                 color: isSelected ? '#ffffff' : '#94a3b8',
                 cursor: 'pointer',
                 textAlign: 'left',
-                transition: 'all 0.2s ease',
+                transition: 'background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease',
               }}
             >
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: isSelected ? '#c084fc' : '#64748b' }}>
@@ -560,6 +573,10 @@ function Chapter2Cassettes({ recipientName, cassettes, onNext }) {
         </div>
       </div>
 
+      <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+        <BubuSticker src={BUBU_MEMES.sendingLove} caption="Listening with you 🎧" size={82} />
+      </div>
+
       <button className="btn-celestial" onClick={onNext}>
         <span>Proceed to Hug Transmitter 🫂</span>
       </button>
@@ -574,12 +591,14 @@ function Chapter3HugTransmitter({ recipientName, senderName, distanceKm, onNext 
   const [charging, setCharging] = useState(false);
   const [progress, setProgress] = useState(0);
   const [transmitted, setTransmitted] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
   const intervalRef = useRef(null);
 
   const startCharging = () => {
     if (transmitted) return;
     setCharging(true);
     playSfx('hugPulse');
+    triggerHaptic('light');
 
     intervalRef.current = setInterval(() => {
       setProgress((prev) => {
@@ -587,11 +606,14 @@ function Chapter3HugTransmitter({ recipientName, senderName, distanceKm, onNext 
           clearInterval(intervalRef.current);
           setCharging(false);
           setTransmitted(true);
-          playSfx('sparkle');
+          setBurstKey((k) => k + 1);
+          playSfx('fanfare');
+          triggerHaptic('success');
           return 100;
         }
         if (prev % 20 === 0) {
           playSfx('hugPulse');
+          triggerHaptic('medium');
         }
         return prev + 2.5;
       });
@@ -635,6 +657,7 @@ function Chapter3HugTransmitter({ recipientName, senderName, distanceKm, onNext 
 
       {/* Charging Aura Reactor */}
       <div style={{ position: 'relative', width: '180px', height: '180px', margin: '0 auto 24px auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <EmojiReactionBurst burstKey={burstKey} emojis={['🫂', '💜', '✨', '💫']} count={12} />
         {/* Pulse rings */}
         <motion.div
           animate={{
@@ -660,7 +683,7 @@ function Chapter3HugTransmitter({ recipientName, senderName, distanceKm, onNext 
             width: '100px',
             height: '100px',
             borderRadius: '50%',
-            background: transmitted 
+            background: transmitted
               ? 'linear-gradient(135deg, #10b981, #059669)'
               : 'linear-gradient(135deg, #ec4899, #8b5cf6)',
             boxShadow: transmitted
@@ -717,7 +740,10 @@ function Chapter3HugTransmitter({ recipientName, senderName, distanceKm, onNext 
         </button>
       ) : (
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
-          <div style={{ padding: '14px', borderRadius: '16px', background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.35)', color: '#a7f3d0', fontSize: '0.9rem', marginBottom: '18px' }}>
+          <div style={{ marginBottom: '12px' }}>
+            <BubuSticker src={BUBU_MEMES.longDistanceHug} caption="Hug delivered! 🫂💜" size={100} loading="eager" />
+          </div>
+          <div style={{ padding: '14px', borderRadius: '16px', background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.35)', color: '#065f46', fontSize: '0.9rem', marginBottom: '18px', fontWeight: 600 }}>
             🎉 <strong>Hug Transmitted!</strong> Every single kilometer between you and {recipientName} is filled with your warmth right now.
           </div>
           <button className="btn-celestial" onClick={onNext}>
@@ -823,18 +849,19 @@ function Chapter4Letter({ recipientName, senderName, letterText, photos, onEnd, 
               key={btn.id}
               onClick={() => {
                 playSfx('sparkle');
+                triggerHaptic('success');
                 setReaction(btn.id);
               }}
               style={{
                 padding: '10px 16px',
                 borderRadius: '999px',
                 border: reaction === btn.id ? '1.5px solid #10b981' : '1px solid rgba(255,255,255,0.12)',
-                background: reaction === btn.id ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
-                color: reaction === btn.id ? '#34d399' : '#e2e8f0',
+                background: reaction === btn.id ? 'rgba(16, 185, 129, 0.2)' : 'rgba(28, 25, 23, 0.72)',
+                color: reaction === btn.id ? '#065f46' : '#f8fafc',
                 fontSize: '0.84rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                transition: 'all 0.2s',
+                transition: 'background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease',
               }}
             >
               {btn.label}
@@ -846,11 +873,13 @@ function Chapter4Letter({ recipientName, senderName, letterText, photos, onEnd, 
           <motion.p
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            style={{ fontSize: '0.84rem', color: '#34d399', marginTop: '12px', fontWeight: 600 }}
+            style={{ fontSize: '0.84rem', color: '#059669', marginTop: '12px', fontWeight: 700 }}
           >
             ✨ Your reaction was saved in their heart.
           </motion.p>
         )}
+
+        <ReactionMemeStrip mood="missyou" size={68} />
 
         {/* Primary Wrap & React Button */}
         <div style={{ marginTop: '24px' }}>

@@ -1,8 +1,16 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence, useAnimationControls } from 'framer-motion';
+import React, { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { playSfx } from '@/lib/sfx';
+import { triggerHaptic } from '@/lib/haptics';
+import { springs, prefersReducedMotion } from '@/lib/motion';
 import PolaroidStack from '../common/PolaroidStack';
+import { BUBU_MEMES, BubuSticker, ReactionMemeStrip } from '../common/MemeStickers';
+import ExperienceAudioToggle from '../common/ExperienceAudioToggle';
+import GifMomentOverlay from '../common/GifMomentOverlay';
+import EmojiReactionBurst from '../common/EmojiReactionBurst';
+import ConfettiOverlay from '../common/ConfettiOverlay';
 
 
 
@@ -54,6 +62,8 @@ export default function ProposalExperience({ note, isPreview = false, onReachEnd
 
 
 
+      <ExperienceAudioToggle accentColor="#f43f5e" />
+
       <AnimatePresence mode="wait">
         {scene === 1 && <Scene1YesNo key="s1" recipientName={recipientName} senderName={senderName} quotation={quotation} onYes={() => setScene(2)} isPreview={isPreview} />}
         {scene === 2 && <Scene2Confetti key="s2" recipientName={recipientName} onNext={() => setScene(3)} />}
@@ -72,6 +82,7 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
   const [noPos, setNoPos] = useState({ x: 0, y: 0 });
   const [noClickCount, setNoClickCount] = useState(0);
   const [showHint, setShowHint] = useState(false);
+  const [showYesMoment, setShowYesMoment] = useState(false);
 
   const evadePhrases = [
     'No 😅',
@@ -82,12 +93,24 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
     "Can't catch me! 😜",
   ];
 
+  // Escalating funny/emotional full GIFs as NO is dodged
+  const reactiveMemes = [
+    { src: BUBU_MEMES.proposeHeart, caption: '' },
+    { src: BUBU_MEMES.shyBlush, caption: 'Wait… really?! 😳' },
+    { src: BUBU_MEMES.pleadingEyes, caption: 'Pretty please? 🥺' },
+    { src: BUBU_MEMES.cryTears, caption: 'My heart is breaking!! 😭' },
+    { src: BUBU_MEMES.dramaticCry, caption: 'Okay now you’re teasing me 😂' },
+  ];
+  const activeMeme = reactiveMemes[Math.min(noClickCount, reactiveMemes.length - 1)];
+
   // After 2 failed NOs, show a hint
   useEffect(() => {
     if (noClickCount >= 2) setShowHint(true);
   }, [noClickCount]);
 
   const flyNo = useCallback(() => {
+    playSfx('dodge');
+    triggerHaptic('warning');
     setNoClickCount((c) => c + 1);
     const maxX = typeof window !== 'undefined' ? Math.min(window.innerWidth * 0.35, 140) : 120;
     const maxY = typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.25, 120) : 100;
@@ -96,6 +119,12 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
       y: (Math.random() - 0.5) * maxY * 2,
     });
   }, []);
+
+  const handleYesClick = () => {
+    playSfx('fanfare');
+    triggerHaptic('success');
+    setShowYesMoment(true);
+  };
 
   const particles = Array.from({ length: 18 }, (_, i) => ({
     id: i, x: `${(i * 41) % 100}%`, y: `${(i * 67) % 100}%`, delay: `${(i * 0.3).toFixed(1)}s`,
@@ -107,10 +136,22 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
 
   return (
     <motion.div
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ duration: 0.5 }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.94 }}
+      transition={{ duration: 0.45 }}
       style={{ minHeight: isPreview ? '100%' : '100vh', height: isPreview ? '100%' : 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 30%, #f8f3eb 0%, #f8f3eb 100%)', padding: isPreview ? '1.25rem 1rem' : '2rem', position: 'relative', overflow: 'hidden' }}
     >
+      <GifMomentOverlay
+        open={showYesMoment}
+        src={BUBU_MEMES.kissHearts}
+        caption="YESSS!! Forever starts now 💕"
+        duration={1500}
+        accentColor="#f43f5e"
+        onComplete={() => {
+          setShowYesMoment(false);
+          onYes();
+        }}
+      />
+
       {/* Floating hearts background */}
       {particles.map((p) => (
         <div key={p.id} style={{ position: 'absolute', left: p.x, top: p.y, fontSize: '1.2rem', opacity: 0.15, animation: `floatHeart ${2 + (p.id % 3)}s ${p.delay} ease-in-out infinite`, color: p.color, pointerEvents: 'none', userSelect: 'none' }}>
@@ -119,22 +160,28 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
       ))}
 
       {/* Content */}
-      <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3, type: 'spring', stiffness: 200 }} style={{ textAlign: 'center', position: 'relative', zIndex: 2, maxWidth: '380px' }}>
-        {/* Rose */}
-        <motion.div animate={{ y: [0, -8, 0], rotate: [-3, 3, -3] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }} style={{ fontSize: '4rem', marginBottom: '1.25rem', display: 'inline-block' }}>
-          🌹
-        </motion.div>
+      <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15, ...springs.smooth }} style={{ textAlign: 'center', position: 'relative', zIndex: 2, maxWidth: '380px' }}>
+        {/* Reactive Bubu & Dudu GIF */}
+        <div style={{ marginBottom: '0.85rem', minHeight: '115px', display: 'flex', justifyContent: 'center' }}>
+          <BubuSticker
+            key={activeMeme.src}
+            src={activeMeme.src}
+            caption={activeMeme.caption}
+            size={isPreview ? 96 : 112}
+            loading="eager"
+          />
+        </div>
 
         {quotation && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} style={{ fontFamily: "'Caveat', cursive", fontSize: '1.3rem', color: '#fda4af', marginBottom: '1.5rem', lineHeight: 1.5, fontWeight: 500 }}>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }} style={{ fontFamily: "'Caveat', cursive", fontSize: '1.3rem', color: '#be123c', marginBottom: '1.1rem', lineHeight: 1.5, fontWeight: 600 }}>
             &ldquo;{quotation}&rdquo;
           </motion.p>
         )}
 
-        <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }} style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(1.8rem, 6vw, 2.6rem)', color: '#fff', margin: '0 0 0.5rem', lineHeight: 1.2 }}>
+        <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(1.8rem, 6vw, 2.6rem)', color: '#1c1917', margin: '0 0 0.4rem', lineHeight: 1.2 }}>
           {recipientName},
         </motion.h1>
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} style={{ color: '#fda4af', fontSize: '1.1rem', marginBottom: '2.5rem', lineHeight: 1.5 }}>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.55 }} style={{ color: '#9f1239', fontSize: '1.1rem', marginBottom: '2rem', lineHeight: 1.5, fontWeight: 600 }}>
           Will you be mine? 💕
         </motion.p>
 
@@ -145,7 +192,7 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
             animate={{ scale: yesScale }}
             whileHover={{ scale: yesScale * 1.08, boxShadow: '0 0 35px rgba(244,63,94,0.7)' }}
             whileTap={{ scale: yesScale * 0.93 }}
-            onClick={onYes}
+            onClick={handleYesClick}
             style={{
               padding: '16px 40px',
               borderRadius: '50px',
@@ -157,7 +204,8 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
               cursor: 'pointer',
               boxShadow: '0 4px 20px rgba(244,63,94,0.4)',
               zIndex: 10,
-              transition: 'transform 0.2s ease',
+              touchAction: 'manipulation',
+              transition: 'transform 0.2s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.2s cubic-bezier(0.23, 1, 0.32, 1)',
             }}
           >
             Yes! 💕
@@ -166,22 +214,23 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
           {/* NO — flies away on hover / touch / click */}
           <motion.button
             animate={{ x: noPos.x, y: noPos.y }}
-            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+            transition={springs.snappy}
             onMouseEnter={flyNo}
             onTouchStart={flyNo}
             onClick={flyNo}
             style={{
               padding: '14px 28px',
               borderRadius: '50px',
-              background: 'rgba(255,255,255,0.07)',
-              border: '1px solid rgba(255,255,255,0.15)',
-              color: '#94a3b8',
+              background: 'rgba(28, 25, 23, 0.08)',
+              border: '1px solid rgba(28, 25, 23, 0.18)',
+              color: '#57534e',
               fontSize: '1rem',
               fontWeight: 600,
               cursor: 'pointer',
               position: noClickCount > 0 ? 'absolute' : 'relative',
               userSelect: 'none',
               whiteSpace: 'nowrap',
+              touchAction: 'manipulation',
             }}
           >
             {currentNoText}
@@ -189,8 +238,8 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
         </div>
 
         {showHint && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ color: '#fda4af', fontSize: '0.82rem', marginTop: '1.25rem', fontStyle: 'italic' }}>
-            😉 There's only one right answer here... 💕
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ color: '#be123c', fontSize: '0.82rem', marginTop: '1.25rem', fontStyle: 'italic', fontWeight: 600 }}>
+            😉 There&apos;s only one right answer here... 💕
           </motion.p>
         )}
       </motion.div>
@@ -202,41 +251,42 @@ function Scene1YesNo({ recipientName, senderName, quotation, onYes, isPreview = 
    SCENE 2: CONFETTI SHOWER
 ───────────────────────────────────────────────────────── */
 function Scene2Confetti({ recipientName, onNext }) {
-  const confetti = Array.from({ length: 50 }, (_, i) => ({
-    id: i,
-    left: `${(i * 29 + 5) % 100}%`,
-    delay: `${(i * 0.06).toFixed(2)}s`,
-    duration: `${2.5 + (i % 4) * 0.5}s`,
-    color: ['#f43f5e', '#fbbf24', '#a855f7', '#38bdf8', '#4ade80', '#fb923c', '#fff'][i % 7],
-    size: 8 + (i % 5) * 4,
-    shape: ['■', '●', '♥', '★', '▲'][i % 5],
-  }));
-
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 30%, #f8f3eb 0%, #f8f3eb 100%)', position: 'relative', overflow: 'hidden', padding: '2rem' }}
     >
-      {/* Confetti */}
-      {confetti.map((c) => (
-        <div key={c.id} style={{ position: 'absolute', top: 0, left: c.left, fontSize: c.size, color: c.color, animation: `confettiFall ${c.duration} ${c.delay} ease-in forwards`, pointerEvents: 'none' }}>
-          {c.shape}
-        </div>
-      ))}
+      <ConfettiOverlay
+        active
+        mode="hearts"
+        colors={['#f43f5e', '#fbbf24', '#ec4899', '#be123c', '#fda4af']}
+        count={42}
+      />
 
-      <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3, type: 'spring', stiffness: 300, damping: 18 }} style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
-        <div style={{ fontSize: '5rem', marginBottom: '1rem', animation: 'pulse-soft 1.5s ease-in-out infinite' }}>🎉</div>
-        <h1 style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2rem, 7vw, 3rem)', color: '#fff', margin: '0 0 0.5rem' }}>
+      <motion.div
+        initial={{ scale: 0.88, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ delay: 0.15, ...springs.bouncy }}
+        style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}
+      >
+        <div style={{ marginBottom: '1rem' }}>
+          <BubuSticker src={BUBU_MEMES.happyWalk} caption="Officially ours! 🎉" size={115} loading="eager" />
+        </div>
+        <h1 style={{ fontFamily: "'Dancing Script', cursive", fontSize: 'clamp(2rem, 7vw, 3rem)', color: '#1c1917', margin: '0 0 0.5rem' }}>
           They said YES! 💕
         </h1>
-        <p style={{ color: '#fda4af', fontSize: '1.1rem', marginBottom: '2.5rem' }}>
+        <p style={{ color: '#9f1239', fontSize: '1.08rem', marginBottom: '2rem', fontWeight: 600 }}>
           Your love story just got even more beautiful, {recipientName}...
         </p>
         <motion.button
           whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-          onClick={onNext}
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}
-          style={{ padding: '15px 36px', borderRadius: '50px', background: 'linear-gradient(135deg,#f43f5e,#be123c)', border: 'none', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 24px rgba(166, 64, 54, 0.96)' }}
+          onClick={() => {
+            playSfx('chime');
+            triggerHaptic('selection');
+            onNext();
+          }}
+          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}
+          style={{ padding: '15px 36px', borderRadius: '50px', background: 'linear-gradient(135deg,#f43f5e,#be123c)', border: 'none', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 24px rgba(166, 64, 54, 0.35)' }}
         >
           Open your letter 💌
         </motion.button>
@@ -250,9 +300,13 @@ function Scene2Confetti({ recipientName, onNext }) {
 ───────────────────────────────────────────────────────── */
 function Scene3Envelope({ onOpen }) {
   const [opening, setOpening] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
 
   const handleOpen = () => {
     setOpening(true);
+    setBurstKey((k) => k + 1);
+    playSfx('waxSeal');
+    triggerHaptic('medium');
     setTimeout(onOpen, 1400);
   };
 
@@ -261,8 +315,9 @@ function Scene3Envelope({ onOpen }) {
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(ellipse at 50% 50%, #f8f3eb 0%, #f8f3eb 100%)', padding: '2rem' }}
     >
-      <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }} style={{ textAlign: 'center' }}>
-        <p style={{ color: '#94a3b8', fontSize: '0.88rem', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '1.5rem' }}>
+      <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} style={{ textAlign: 'center', position: 'relative' }}>
+        <EmojiReactionBurst burstKey={burstKey} emojis={['💕', '✨', '💌', '💖']} count={12} />
+        <p style={{ color: '#78716c', fontSize: '0.88rem', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '1.25rem', fontWeight: 700 }}>
           A letter, sealed with love
         </p>
 
@@ -316,10 +371,16 @@ function Scene4Letter({ letter, senderName, recipientName, onNext, photos }) {
 
   useEffect(() => {
     if (visibleLines < lines.length) {
-      const t = setTimeout(() => setVisibleLines((v) => v + 1), 900);
+      const t = setTimeout(() => {
+        if (visibleLines % 2 === 0) playSfx('typewriter');
+        setVisibleLines((v) => v + 1);
+      }, 850);
       return () => clearTimeout(t);
     } else {
-      const t = setTimeout(() => setDone(true), 600);
+      const t = setTimeout(() => {
+        setDone(true);
+        playSfx('sparkle');
+      }, 500);
       return () => clearTimeout(t);
     }
   }, [visibleLines, lines.length]);
@@ -364,14 +425,23 @@ function Scene4Letter({ letter, senderName, recipientName, onNext, photos }) {
         </div>
 
         {done && (
-          <motion.button
-            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }}
-            whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-            onClick={onNext}
-            style={{ width: '100%', marginTop: '1.5rem', padding: '15px', borderRadius: '16px', background: 'linear-gradient(135deg,#f43f5e,#be123c)', border: 'none', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 20px rgba(166, 64, 54, 0.96)' }}
-          >
-            📸 See our memories →
-          </motion.button>
+          <>
+            <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
+              <BubuSticker src={BUBU_MEMES.cuddleLove} caption="I love you so much ♥" size={92} />
+            </div>
+            <motion.button
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}
+              whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+              onClick={() => {
+                playSfx('whoosh');
+                triggerHaptic('selection');
+                onNext();
+              }}
+              style={{ width: '100%', marginTop: '1.25rem', padding: '15px', borderRadius: '16px', background: 'linear-gradient(135deg,#f43f5e,#be123c)', border: 'none', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 20px rgba(166, 64, 54, 0.35)' }}
+            >
+              📸 See our memories →
+            </motion.button>
+          </>
         )}
       </motion.div>
     </motion.div>
@@ -449,6 +519,8 @@ function Scene5Photos({ photos, recipientName, onEnd }) {
         />
       </div>
 
+      <ReactionMemeStrip mood="love" size={74} />
+
       {onEnd && (
         <motion.button
           initial={{ opacity: 0, y: 15 }}
@@ -456,7 +528,10 @@ function Scene5Photos({ photos, recipientName, onEnd }) {
           transition={{ delay: 0.5 }}
           whileHover={{ scale: 1.04, boxShadow: '0 8px 30px rgba(244,63,94,0.45)' }}
           whileTap={{ scale: 0.96 }}
-          onClick={onEnd}
+          onClick={() => {
+            triggerHaptic('success');
+            onEnd();
+          }}
           id="proposal-final-wrap-btn"
           style={{
             marginTop: '2rem',

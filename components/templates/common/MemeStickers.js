@@ -1,32 +1,57 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
+import { springs, prefersReducedMotion } from '@/lib/motion';
 
 /**
- * Curated Gen-Z Bubu & Dudu animated stickers & memes
- * High performance, cross-origin CDN webp/gifs with fallback
+ * Curated Gen-Z Bubu & Dudu full animated GIFs
+ * All URLs verified as full image/gif on Tenor CDN with graceful onError collapse.
  */
 export const BUBU_MEMES = {
-  // Proposal / Love
-  proposeHeart: 'https://media.tenor.com/UbiOjXKLkZIAAAAm/bubu-dudu.webp',
-  loveHug: 'https://media.tenor.com/hlr3kptkdu4AAAAm/bubu-dudu.webp',
-  kissHearts: 'https://media.tenor.com/OFV8jy2OuwYAAAAm/bibimbaobei-bububaobei.webp',
-  happyWalk: 'https://media.tenor.com/sUPu9ZEW0kcAAAAm/bubu-dudu-lovely-bubu-dudu-walk.webp',
-  fingerGuns: 'https://media.tenor.com/3qIAMwBVG8UAAAAm/finger-guns-dudu.webp',
-  cuddleLove: 'https://media.tenor.com/Zrr4L_Wd4JkAAAAm/bubu-rub-bubu-love-dudu.webp',
+  // Proposal / Romance
+  proposeHeart: 'https://media.tenor.com/UbiOjXKLkZIAAAAM/bubu-dudu.gif',
+  loveHug: 'https://media.tenor.com/hlr3kptkdu4AAAAM/bubu-dudu.gif',
+  kissHearts: 'https://media.tenor.com/OFV8jy2OuwYAAAAM/bibimbaobei-bububaobei.gif',
+  happyWalk: 'https://media.tenor.com/sUPu9ZEW0kcAAAAM/bubu-dudu-lovely-bubu-dudu-walk.gif',
+  fingerGuns: 'https://media.tenor.com/3qIAMwBVG8UAAAAM/finger-guns-dudu.gif',
+  cuddleLove: 'https://media.tenor.com/Zrr4L_Wd4JkAAAAM/bubu-rub-bubu-love-dudu.gif',
+  loveyDovey: 'https://media.tenor.com/G4xHhu-PGmYAAAAM/lovey-dovey.gif',
+  kissSmack: 'https://media.tenor.com/xo-qHuLubV0AAAAM/kiss.gif',
+  kissesShower: 'https://media.tenor.com/FNP9oVzLGKQAAAAM/kisses.gif',
+  slowDance: 'https://media.tenor.com/WHc5Ev8K4AoAAAAM/bubu-dudu-bride.gif',
+  promiseDance: 'https://media.tenor.com/-eIV13bzLS4AAAAM/promiseday.gif',
+  shyBlush: 'https://media.tenor.com/mbDkCfDB288AAAAM/bubu-shy.gif',
 
-  // Birthday / Party
+  // Birthday / Party / Celebration
   birthdayDance: 'https://media.tenor.com/X4UKmuPSJZwAAAAM/bubu-dance-bubu-dudu.gif',
-  blowHearts: 'https://media.tenor.com/Snjg0UcisEEAAAAm/bubu-dudu.webp',
-  happySmile: 'https://media.tenor.com/IUvV1AjqwOgAAAAm/tkthao219-bubududu.webp',
-  partyBears: 'https://media.tenor.com/D6HDHJLAqb4AAAAm/dudu-bubu-dudu.webp',
+  blowHearts: 'https://media.tenor.com/Snjg0UcisEEAAAAM/bubu-dudu.gif',
+  happySmile: 'https://media.tenor.com/IUvV1AjqwOgAAAAM/tkthao219-bubududu.gif',
+  partyBears: 'https://media.tenor.com/D6HDHJLAqb4AAAAM/dudu-bubu-dudu.gif',
+  birthdayCake: 'https://media.tenor.com/UZYJOCU3DIcAAAAM/happy-birthday.gif',
+  birthdayHappy: 'https://media.tenor.com/_7H6uE797QkAAAAM/bubu-dudu-bubu-dudu-happy.gif',
+  birthdayConfetti: 'https://media.tenor.com/GZ3D1fESxnIAAAAM/happy-birthday.gif',
+  cuteBirthday: 'https://media.tenor.com/fLfRTACXL2cAAAAM/cute-birthday.gif',
+  cheerHappy: 'https://media.tenor.com/JY2fRmOGB1UAAAAM/cheer-happy.gif',
+  cuteDance: 'https://media.tenor.com/mJLxR9KLAwkAAAAM/cute-dance-dudu.gif',
 
-  // Apology / Sad
-  cryTears: 'https://media.tenor.com/bng5z5CX_DQAAAAm/bubu-bubu-cry.webp',
-  phoneCry: 'https://media.tenor.com/z7ZABFfLkn8AAAAm/kh%C3%B3c.webp',
-  sorrySad: 'https://media.tenor.com/k3vWOPsbToUAAAAm/sorry.webp',
-  forgivenHug: 'https://media.tenor.com/Ki7itoAmuSwAAAAm/mybuni.webp',
+  // Apology / Sad / Forgiveness
+  cryTears: 'https://media.tenor.com/bng5z5CX_DQAAAAM/bubu-bubu-cry.gif',
+  phoneCry: 'https://media.tenor.com/z7ZABFfLkn8AAAAM/kh%C3%B3c.gif',
+  sorrySad: 'https://media.tenor.com/k3vWOPsbToUAAAAM/sorry.gif',
+  forgivenHug: 'https://media.tenor.com/Ki7itoAmuSwAAAAM/mybuni.gif',
+  pleadingEyes: 'https://media.tenor.com/0VGa02b2pWEAAAAM/notice-me-dudu-dudu-sorry.gif',
+  dramaticCry: 'https://media.tenor.com/OL1cqWYSfFIAAAAM/bubu-cry-dudu.gif',
+  angryPout: 'https://media.tenor.com/wWerB2KmHSMAAAAM/angry-bubu.gif',
+  sorryBow: 'https://media.tenor.com/ardS6YMA1f8AAAAM/sorry.gif',
+  holdingHands: 'https://media.tenor.com/rInPITdr3r4AAAAM/bubu-hug-bubu.gif',
+
+  // Miss You / Long Distance
+  missYouWave: 'https://media.tenor.com/6c5T13obzpsAAAAM/bubu-miss-dudu-i-miss-you-dudu.gif',
+  longDistanceHug: 'https://media.tenor.com/iENoG96XDrwAAAAM/hug-bubu.gif',
+  waitingByWindow: 'https://media.tenor.com/D0VCJPObojUAAAAM/bubu-sad-dudu.gif',
+  sendingLove: 'https://media.tenor.com/4tNWyAJycbwAAAAM/on-top-bubu.gif',
+  missSad: 'https://media.tenor.com/HplZGvYKWP0AAAAM/bubu-sad.gif',
 };
 
 /** Self-hosted SVG stickers from /elements/ — no CDN dependency */
@@ -48,21 +73,33 @@ export const FLOWER_IMAGES = {
 };
 
 /**
- * Animated Bubu Dudu Meme Sticker component
+ * Animated Bubu Dudu Full-GIF Meme Sticker component
  */
-export function BubuSticker({ src, caption, size = 110, className = '', animate = true }) {
+export function BubuSticker({
+  src,
+  caption,
+  size = 110,
+  className = '',
+  animate = true,
+  loading = 'lazy',
+}) {
+  const [failed, setFailed] = useState(false);
+  const reduce = prefersReducedMotion();
+
+  if (!src || failed) return null;
+
   return (
     <motion.div
-      initial={animate ? { scale: 0.8, opacity: 0 } : false}
-      animate={animate ? { scale: 1, opacity: 1 } : false}
-      transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+      initial={animate ? (reduce ? { opacity: 0 } : { scale: 0.88, opacity: 0 }) : false}
+      animate={animate ? (reduce ? { opacity: 1 } : { scale: 1, opacity: 1 }) : false}
+      transition={reduce ? { duration: 0.18 } : springs.bouncy}
       style={{
         display: 'inline-flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
       }}
-      className={className}
+      className={`bubu-sticker-interactive ${className}`}
     >
       <div
         style={{
@@ -72,19 +109,20 @@ export function BubuSticker({ src, caption, size = 110, className = '', animate 
           alignItems: 'center',
           justifyContent: 'center',
           position: 'relative',
-          filter: 'drop-shadow(0 8px 20px rgba(0,0,0,0.35))',
+          filter: 'drop-shadow(0 8px 20px rgba(0,0,0,0.28))',
         }}
       >
         <img
           src={src}
-          alt="Bubu Dudu sticker"
+          alt=""
+          loading={loading}
+          onError={() => setFailed(true)}
           style={{
             maxWidth: '100%',
             maxHeight: '100%',
             objectFit: 'contain',
             borderRadius: '16px',
           }}
-          loading="eager"
         />
       </div>
 
@@ -94,19 +132,80 @@ export function BubuSticker({ src, caption, size = 110, className = '', animate 
             marginTop: '8px',
             fontSize: '0.78rem',
             fontWeight: 700,
-            color: '#fde68a',
-            background: 'rgba(247, 238, 228, 0.96)',
-            border: '1px solid rgba(255,255,255,0.15)',
-            padding: '3px 10px',
+            color: '#fef08a',
+            background: 'rgba(28, 25, 23, 0.84)',
+            border: '1px solid rgba(255,255,255,0.16)',
+            padding: '4px 12px',
             borderRadius: '999px',
-            letterSpacing: '0.04em',
+            letterSpacing: '0.03em',
             backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
           }}
         >
           {caption}
         </span>
       )}
     </motion.div>
+  );
+}
+
+/**
+ * Horizontal strip of 3 contextual emotional/funny GIFs for peak scenes & wrap screens.
+ */
+export function ReactionMemeStrip({ mood = 'love', size = 78 }) {
+  const moodSets = {
+    love: [
+      { src: BUBU_MEMES.loveHug, caption: 'Always yours' },
+      { src: BUBU_MEMES.kissHearts, caption: 'Muah! 💕' },
+      { src: BUBU_MEMES.cuddleLove, caption: 'My person' },
+    ],
+    party: [
+      { src: BUBU_MEMES.birthdayDance, caption: 'Party time!' },
+      { src: BUBU_MEMES.partyBears, caption: 'Celebration 🎉' },
+      { src: BUBU_MEMES.cheerHappy, caption: 'Yay!! ✨' },
+    ],
+    sorry: [
+      { src: BUBU_MEMES.sorrySad, caption: 'Truly sorry' },
+      { src: BUBU_MEMES.holdingHands, caption: 'Us again' },
+      { src: BUBU_MEMES.forgivenHug, caption: 'Thank you 🫂' },
+    ],
+    missyou: [
+      { src: BUBU_MEMES.missYouWave, caption: 'Thinking of you' },
+      { src: BUBU_MEMES.longDistanceHug, caption: 'Sending hug' },
+      { src: BUBU_MEMES.sendingLove, caption: 'Soon! 💫' },
+    ],
+    funny: [
+      { src: BUBU_MEMES.fingerGuns, caption: 'Smooth 😎' },
+      { src: BUBU_MEMES.happySmile, caption: 'Hehe' },
+      { src: BUBU_MEMES.cuteDance, caption: 'Vibe check' },
+    ],
+  };
+
+  const items = moodSets[mood] || moodSets.love;
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '14px',
+        flexWrap: 'wrap',
+        marginTop: '1.25rem',
+        marginBottom: '0.5rem',
+      }}
+    >
+      {items.map((item, idx) => (
+        <BubuSticker
+          key={`${mood}-${idx}`}
+          src={item.src}
+          caption={item.caption}
+          size={size}
+          loading="lazy"
+        />
+      ))}
+    </div>
   );
 }
 

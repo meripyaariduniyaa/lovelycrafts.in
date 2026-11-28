@@ -2,31 +2,167 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ── 1. Notes & Surprises (Client + Recipient Access) ──
-    match /notes/{token} {
-      allow read, create: if true;
-      allow update: if
-        // 1. Authenticated owner can update their own notes without altering ownership
-        (request.auth != null && resource.data.creator_uid == request.auth.uid && request.resource.data.creator_uid == resource.data.creator_uid) ||
-        // 2. Unauthenticated pre-checkout editing cannot tamper with creator_uid, payment status, or claimed notes
-        (
-          request.resource.data.creator_uid == resource.data.creator_uid &&
-          request.resource.data.is_paid == resource.data.is_paid &&
-          (!('claimed_at' in resource.data))
-        ) ||
-        // 3. Recipient interactions (reaction counts, views)
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views', 'reactions', 'reaction_counts', 'last_viewed_at']);
-      allow delete: if request.auth != null && resource.data.creator_uid == request.auth.uid;
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // 1. notes (/notes/{token})
+    //    Client-facing romantic/surprise keepsakes created by consumers.
+    //    Document ID: Unpredictable nanoid (e.g. 21+ characters)
+    //    Fields:
+    //      - recipient_name: string (required, max 200 chars)
+    //      - custom_message: string (required, max 50,000 chars)
+    //      - image_urls: list of strings (required, max 30 items)
+    //      - custom_details: map or null (optional)
+    //      - template: string (required, max 100 chars)
+    //      - voice_note_url: string or null (optional)
+    //      - creator_uid: string (required, auth UID or device ID, immutable)
+    //      - is_paid: bool (required, starts false, server-only update)
+    //      - custom_slug: string or null (server-only update post-checkout)
+    //      - created_at: timestamp (required, immutable)
+    //      - updated_at: timestamp (optional)
+    //      - claimed_at: timestamp (optional, server-only claim)
+    //      - views: int (optional, recipient stats)
+    //      - reactions: list (optional, recipient reactions)
+    //      - reaction_counts: map (optional, aggregated emoji counts)
+    //      - last_viewed_at: timestamp (optional)
+    //
+    // 2. coupons (/coupons/{id})
+    //    Promotional discount codes readable by client during checkout.
+    //    Write access restricted entirely to Firebase Admin SDK.
+    //
+    // 3. blog & blogs (/blog/{id}, /blogs/{id})
+    //    Public editorial & SEO content. Read-only for web clients.
+    //
+    // 4. challenges & game_challenges (/challenges/{id}, /game_challenges/{id})
+    //    Arcade game scores, duels, and leaderboards. Read-only for clients.
+    //
+    // 5. referralClicks (/referralClicks/{id})
+    //    Creator attribution click telemetry. Create-only for client logging.
+    //
+    // 6. Server-Only Collections (All 3 projects: Consumer, Business & Admin)
+    //    Access is completely blocked for Client SDKs. All operations are
+    //    performed securely via Next.js Server Components and API Routes
+    //    using the Firebase Admin SDK.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
     }
 
-    // ── 2. Public Content Collections ──
-    // Coupons: Client can check promo codes
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidNoteCreate() {
+      let data = request.resource.data;
+      return hasRequiredFields(['recipient_name', 'custom_message', 'image_urls', 'template', 'creator_uid', 'is_paid', 'created_at']) &&
+        // Payment and slug tamper protections
+        data.is_paid == false &&
+        data.custom_slug == null &&
+        !('claimed_at' in data) &&
+        // String & type validation with bounds
+        data.template is string && data.template.size() > 0 && data.template.size() <= 100 &&
+        data.recipient_name is string && data.recipient_name.size() <= 200 &&
+        data.custom_message is string && data.custom_message.size() <= 50000 &&
+        data.creator_uid is string && data.creator_uid.size() > 0 && data.creator_uid.size() <= 128 &&
+        data.image_urls is list && data.image_urls.size() <= 30;
+    }
+
+    function isValidNoteUpdate() {
+      let data = request.resource.data;
+      let prev = resource.data;
+      return
+        // Immutable ownership, creation time, and server-managed payment status
+        data.creator_uid == prev.creator_uid &&
+        data.is_paid == prev.is_paid &&
+        data.created_at == prev.created_at &&
+        // Size limits on user editable fields
+        (!('recipient_name' in data) || (data.recipient_name is string && data.recipient_name.size() <= 200)) &&
+        (!('custom_message' in data) || (data.custom_message is string && data.custom_message.size() <= 50000)) &&
+        (!('image_urls' in data) || (data.image_urls is list && data.image_urls.size() <= 30));
+    }
+
+    function isValidRecipientInteraction() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'views', 'reactions', 'reaction_counts', 'last_viewed_at'
+      ]);
+    }
+
+    function isValidReferralClick() {
+      let data = request.resource.data;
+      return hasRequiredFields(['creator_id', 'slug', 'created_at']) &&
+        data.creator_id is string && data.creator_id.size() <= 128 &&
+        data.slug is string && data.slug.size() <= 128;
+    }
+
+    // ===============================================================
+    // 1. Notes & Surprises (Consumer Web Client Interactive Access)
+    // ===============================================================
+
+    match /notes/{token} {
+      // Individual note lookup (secret token/nanoid URL access for recipient, preview & checkout)
+      allow get: if true;
+
+      // Querying notes collection is strictly permitted for authenticated owners matching their own creator_uid
+      // This protects against public listing/scraping exploits of all customer notes
+      allow list: if isAuthenticated() && resource.data.creator_uid == request.auth.uid;
+
+      // Note creation
+      allow create: if isValidNoteCreate();
+
+      // Note update:
+      // A. Authenticated creator updating their own note, OR
+      // B. Unauthenticated creator pre-checkout update on an unclaimed note, OR
+      // C. Recipient reaction telemetry
+      allow update: if
+        (
+          isValidNoteUpdate() &&
+          (
+            (isAuthenticated() && resource.data.creator_uid == request.auth.uid) ||
+            (!('claimed_at' in resource.data))
+          )
+        ) ||
+        isValidRecipientInteraction();
+
+      // Note deletion: Only authenticated owner
+      allow delete: if isAuthenticated() && resource.data.creator_uid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 2. Public Read-Only Content Collections
+    // ===============================================================
+
+    // Coupons: Promo code validation during customer checkout
     match /coupons/{id} {
       allow read: if true;
       allow write: if false;
     }
 
-    // Blog Posts: Publicly readable for SEO & Blog pages
+    // Blog & Articles: Public content for SEO & reading
     match /blog/{id} {
       allow read: if true;
       allow write: if false;
@@ -36,32 +172,60 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Public Challenges / Leaderboards
+    // Arcade Challenges & Duels: Public leaderboard & duel resolution
     match /challenges/{id} {
       allow read: if true;
       allow write: if false;
     }
+    match /game_challenges/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
 
-    // ── 3. Referral Tracking ──
-    // Allows client to log referral clicks anonymously
+    // ===============================================================
+    // 3. Referral Tracking Telemetry
+    // ===============================================================
+
+    // Client/browser logging of creator attribution clicks
     match /referralClicks/{id} {
-      allow create: if true;
+      allow create: if isValidReferralClick();
       allow read, update, delete: if false;
     }
 
-    // ── 4. Server-Only & Admin Collections (Firebase Admin SDK Only) ──
-    // These collections are accessed exclusively via Next.js Server / API routes using Admin SDK.
-    // Client SDK access is completely blocked for security.
-    match /creators/{id} { allow read, write: if false; }
-    match /creatorTiers/{id} { allow read, write: if false; }
-    match /creatorGifts/{id} { allow read, write: if false; }
-    match /creatorApplications/{id} { allow read, write: if false; }
+    // ===============================================================
+    // 4. Server-Only & Admin Collections (Admin SDK / Next.js Server Only)
+    // ===============================================================
+    // All of the following collections across lovelycrafts.in,
+    // business.lovelycrafts.in, and admin.lovelycrafts.in are accessed
+    // exclusively server-side via Firebase Admin SDK. Client SDK access
+    // is completely blocked for total data isolation and protection.
+
+    // ── Consumer E-Commerce & Core Financials ──
     match /orders/{id} { allow read, write: if false; }
     match /admin_payment_ledger/{id} { allow read, write: if false; }
     match /commissions/{id} { allow read, write: if false; }
     match /payouts/{id} { allow read, write: if false; }
+    match /pricing/{id} { allow read, write: if false; }
+    match /settings/{id} { allow read, write: if false; }
+    match /platform_settings/{id} { allow read, write: if false; }
+    match /platform_counters/{id} { allow read, write: if false; }
+    match /finance_invoices/{id} { allow read, write: if false; }
+    match /finance_expenses/{id} { allow read, write: if false; }
+    match /finance_income/{id} { allow read, write: if false; }
+    match /finance_recurring/{id} { allow read, write: if false; }
+
+    // ── Creator Economy & Influencer CRM ──
+    match /creators/{id} { allow read, write: if false; }
+    match /creatorTiers/{id} { allow read, write: if false; }
+    match /creatorGifts/{id} { allow read, write: if false; }
+    match /creatorApplications/{id} { allow read, write: if false; }
+    match /creatorUpdateRequests/{id} { allow read, write: if false; }
+    match /creator_change_requests/{id} { allow read, write: if false; }
     match /crm/{id} { allow read, write: if false; }
+    match /crm_prospects/{id} { allow read, write: if false; }
     match /analytics/{id} { allow read, write: if false; }
+
+    // ── Weddings Suite ──
     match /wedding_settings/{id} { allow read, write: if false; }
     match /wedding_templates/{id} { allow read, write: if false; }
     match /wedding_invitations/{id} { allow read, write: if false; }
@@ -77,8 +241,9 @@ service cloud.firestore {
     match /wedding_rsvp_rate_limits/{id} { allow read, write: if false; }
     match /wedding_audit_logs/{id} { allow read, write: if false; }
 
-    // ── Corporate Business Ecosystem (Server / Firebase Admin SDK Only) ──
+    // ── Corporate Business Ecosystem (business.lovelycrafts.in) ──
     match /business_applications/{id} { allow read, write: if false; }
+    match /business_demo_queries/{id} { allow read, write: if false; }
     match /businesses/{id} { allow read, write: if false; }
     match /business_users/{id} { allow read, write: if false; }
     match /business_invitations/{id} { allow read, write: if false; }
@@ -86,14 +251,18 @@ service cloud.firestore {
     match /business_occasion_tasks/{id} { allow read, write: if false; }
     match /business_experiences/{id} { allow read, write: if false; }
     match /business_recipient_links/{id} { allow read, write: if false; }
+    match /business_invoices/{id} { allow read, write: if false; }
+    match /corporate_invoices/{id} { allow read, write: if false; }
+    match /business_billing_cycles/{id} { allow read, write: if false; }
     match /business_usage_ledger/{id} { allow read, write: if false; }
     match /business_audit_logs/{id} { allow read, write: if false; }
 
-    // ── 5. Default Catch-All Block ──
-    // Blocks unauthorized access to any unlisted collection
+    // ===============================================================
+    // 5. Default Catch-All Block
+    // ===============================================================
+    // Strictly blocks any unspecified collection or path
     match /{document=**} {
       allow read, write: if false;
     }
   }
 }
-

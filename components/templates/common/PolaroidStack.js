@@ -2,6 +2,9 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { playSfx } from '@/lib/sfx';
+import { triggerHaptic } from '@/lib/haptics';
+import { BUBU_MEMES, BubuSticker } from './MemeStickers';
 
 /**
  * ScratchPhotoCard: Interactive canvas scratch-to-reveal photo component
@@ -10,6 +13,7 @@ function ScratchPhotoCard({ photo, accentColor, onScratchComplete }) {
   const canvasRef = useRef(null);
   const [isRevealed, setIsRevealed] = useState(false);
   const isDrawing = useRef(false);
+  const strokeCount = useRef(0);
 
   useEffect(() => {
     setIsRevealed(false);
@@ -69,7 +73,10 @@ function ScratchPhotoCard({ photo, accentColor, onScratchComplete }) {
     ctx.arc(x, y, 30, 0, Math.PI * 2);
     ctx.fill();
 
-    checkProgress(canvas, ctx);
+    strokeCount.current += 1;
+    if (strokeCount.current % 6 === 0) {
+      checkProgress(canvas, ctx);
+    }
   };
 
   const checkProgress = (canvas, ctx) => {
@@ -87,6 +94,8 @@ function ScratchPhotoCard({ photo, accentColor, onScratchComplete }) {
 
     if (clearedRatio > 0.45) {
       setIsRevealed(true);
+      playSfx('sparkle');
+      triggerHaptic('success');
       if (onScratchComplete) onScratchComplete();
     }
   };
@@ -170,6 +179,8 @@ export default function PolaroidStack({
   defaultPhotos: customDefaultPhotos,
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [showRevealSticker, setShowRevealSticker] = useState(false);
 
   const fallbackPhotos = customDefaultPhotos || [
     { url: 'https://images.unsplash.com/photo-1518199266791-5375a83190b7?q=80&w=800&auto=format&fit=crop', caption: 'The smile that changed everything' },
@@ -184,13 +195,29 @@ export default function PolaroidStack({
 
   const currentPhoto = photoList[activeIndex % photoList.length];
 
+  const handleScratchDone = () => {
+    setShowRevealSticker(true);
+    setTimeout(() => setShowRevealSticker(false), 2200);
+  };
+
   const nextPhoto = () => {
+    setDirection(1);
+    setShowRevealSticker(false);
+    playSfx('whoosh');
+    triggerHaptic('selection');
     setActiveIndex((prev) => (prev + 1) % photoList.length);
   };
 
   const prevPhoto = () => {
+    setDirection(-1);
+    setShowRevealSticker(false);
+    playSfx('whoosh');
+    triggerHaptic('selection');
     setActiveIndex((prev) => (prev - 1 + photoList.length) % photoList.length);
   };
+
+  const revealMemes = [BUBU_MEMES.happySmile, BUBU_MEMES.blowHearts, BUBU_MEMES.loveyDovey];
+  const activeRevealMeme = revealMemes[activeIndex % revealMemes.length];
 
   return (
     <div style={{ position: 'relative', width: '100%', maxWidth: '360px', margin: '0 auto', perspective: '1200px' }}>
@@ -216,14 +243,14 @@ export default function PolaroidStack({
       </div>
 
       {/* Main Polaroid Frame */}
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" custom={direction}>
         <motion.div
           key={activeIndex}
-          initial={{ opacity: 0, rotate: -4, scale: 0.92, y: 15 }}
-          animate={{ opacity: 1, rotate: activeIndex % 2 === 0 ? 2 : -2, scale: 1, y: 0 }}
-          exit={{ opacity: 0, rotate: 6, scale: 0.9, y: -15 }}
+          custom={direction}
+          initial={{ opacity: 0, rotate: direction * -4, scale: 0.92, x: direction * 24 }}
+          animate={{ opacity: 1, rotate: activeIndex % 2 === 0 ? 2 : -2, scale: 1, x: 0 }}
+          exit={{ opacity: 0, rotate: direction * 5, scale: 0.92, x: direction * -24 }}
           transition={{ type: 'spring', stiffness: 300, damping: 22 }}
-          whileHover={{ scale: 1.02 }}
           style={{
             background: '#ffffff',
             padding: '14px 14px 22px 14px',
@@ -237,7 +264,28 @@ export default function PolaroidStack({
           <ScratchPhotoCard
             photo={currentPhoto}
             accentColor={accentColor}
+            onScratchComplete={handleScratchDone}
           />
+
+          {/* Momentary GIF celebration badge on scratch reveal */}
+          <AnimatePresence>
+            {showRevealSticker && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.85, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                style={{
+                  position: 'absolute',
+                  top: '18px',
+                  right: '18px',
+                  zIndex: 10,
+                  pointerEvents: 'none',
+                }}
+              >
+                <BubuSticker src={activeRevealMeme} size={74} caption="Aww! 💕" loading="eager" />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Handwritten Caption */}
           <div style={{ marginTop: '14px', textAlign: 'center' }}>
@@ -289,7 +337,7 @@ export default function PolaroidStack({
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: '14px',
-              transition: 'all 0.2s ease',
+              transition: 'background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease',
             }}
           >
             ←
@@ -299,7 +347,12 @@ export default function PolaroidStack({
               <button
                 key={i}
                 type="button"
-                onClick={() => setActiveIndex(i)}
+                onClick={() => {
+                  setDirection(i > activeIndex ? 1 : -1);
+                  setShowRevealSticker(false);
+                  triggerHaptic('selection');
+                  setActiveIndex(i);
+                }}
                 style={{
                   width: activeIndex === i ? '22px' : '8px',
                   height: '8px',
@@ -307,7 +360,7 @@ export default function PolaroidStack({
                   background: activeIndex === i ? accentColor : 'rgba(255, 255, 255, 0.35)',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                  transition: 'width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
                 }}
                 aria-label={`View photo ${i + 1}`}
               />
@@ -329,7 +382,7 @@ export default function PolaroidStack({
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: '14px',
-              transition: 'all 0.2s ease',
+              transition: 'background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease',
             }}
           >
             →

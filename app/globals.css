@@ -5287,3 +5287,24 @@ textarea {
   touch-action: manipulation;
 }
 
+/* ========== EXPERIENCE TEMPLATES: HOVER GATING & REDUCED MOTION ========== */
+@media (hover: hover) and (pointer: fine) {
+  .bubu-sticker-interactive {
+    transition: transform 0.22s var(--ease-spring);
+  }
+  .bubu-sticker-interactive:hover {
+    transform: scale(1.07);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .experience-wrapper * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.2s !important;
+  }
+  .experience-wrapper canvas {
+    opacity: 0.35 !important;
+  }
+}
+
