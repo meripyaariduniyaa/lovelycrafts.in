@@ -13,6 +13,45 @@ const formatRupees = (paise) => new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', maximumFractionDigits: 0,
 }).format(Math.round(Number(paise || 0) / 100));
 
+const INDIAN_GST_STATES = [
+  { code: '35', name: 'Andaman & Nicobar Islands' },
+  { code: '37', name: 'Andhra Pradesh' },
+  { code: '12', name: 'Arunachal Pradesh' },
+  { code: '18', name: 'Assam' },
+  { code: '10', name: 'Bihar' },
+  { code: '04', name: 'Chandigarh' },
+  { code: '22', name: 'Chhattisgarh' },
+  { code: '26', name: 'Dadra & Nagar Haveli and Daman & Diu' },
+  { code: '07', name: 'Delhi' },
+  { code: '30', name: 'Goa' },
+  { code: '24', name: 'Gujarat' },
+  { code: '06', name: 'Haryana' },
+  { code: '02', name: 'Himachal Pradesh' },
+  { code: '01', name: 'Jammu & Kashmir' },
+  { code: '20', name: 'Jharkhand' },
+  { code: '29', name: 'Karnataka' },
+  { code: '32', name: 'Kerala' },
+  { code: '38', name: 'Ladakh' },
+  { code: '31', name: 'Lakshadweep' },
+  { code: '23', name: 'Madhya Pradesh' },
+  { code: '27', name: 'Maharashtra' },
+  { code: '14', name: 'Manipur' },
+  { code: '17', name: 'Meghalaya' },
+  { code: '15', name: 'Mizoram' },
+  { code: '13', name: 'Nagaland' },
+  { code: '21', name: 'Odisha' },
+  { code: '34', name: 'Puducherry' },
+  { code: '03', name: 'Punjab' },
+  { code: '08', name: 'Rajasthan' },
+  { code: '11', name: 'Sikkim' },
+  { code: '33', name: 'Tamil Nadu' },
+  { code: '36', name: 'Telangana' },
+  { code: '16', name: 'Tripura' },
+  { code: '09', name: 'Uttar Pradesh' },
+  { code: '05', name: 'Uttarakhand' },
+  { code: '19', name: 'West Bengal' },
+];
+
 export default function CheckoutContent() {
   const params = useSearchParams();
   const router = useRouter();
@@ -25,6 +64,7 @@ export default function CheckoutContent() {
   const [couponCode, setCouponCode] = useState('');
   const [buyerName, setBuyerName] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
+  const [buyerStateCode, setBuyerStateCode] = useState('');
   const [phone, setPhone] = useState('');
   const [gateway, setGateway] = useState('razorpay');
   const [busy, setBusy] = useState(false);
@@ -56,6 +96,15 @@ export default function CheckoutContent() {
       .then((response) => response.json())
       .then((options) => setCashfreeAvailable(Boolean(options.cashfreeAvailable)))
       .catch(() => setCashfreeAvailable(false));
+
+    fetch('/api/geo', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((geo) => {
+        if (geo?.stateCode) {
+          setBuyerStateCode((prev) => prev || String(geo.stateCode).padStart(2, '0'));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const fetchQuote = useCallback(async (code = '') => {
@@ -148,10 +197,20 @@ export default function CheckoutContent() {
     finally { setCouponBusy(false); }
   }
 
+  const selectedStateName = INDIAN_GST_STATES.find((s) => s.code === buyerStateCode)?.name || '';
+
   async function unlockFreeGift(appliedCouponCode = quote?.couponCode) {
     const response = await fetch('/api/razorpay/verify', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apologyId: noteId, couponCode: appliedCouponCode, free: true, buyerName, buyerEmail }),
+      body: JSON.stringify({
+        apologyId: noteId,
+        couponCode: appliedCouponCode,
+        free: true,
+        buyerName,
+        buyerEmail,
+        buyerStateCode,
+        buyerStateName: selectedStateName,
+      }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Could not unlock this gift.');
@@ -162,7 +221,15 @@ export default function CheckoutContent() {
     if (!window.Razorpay) throw new Error('Razorpay is still loading. Please try again.');
     const response = await fetch('/api/razorpay/create-order', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apologyId: noteId, couponCode: activeQuote?.couponCode || '', buyerName, buyerEmail, buyerPhone: phone }),
+      body: JSON.stringify({
+        apologyId: noteId,
+        couponCode: activeQuote?.couponCode || '',
+        buyerName,
+        buyerEmail,
+        buyerPhone: phone,
+        buyerStateCode,
+        buyerStateName: selectedStateName,
+      }),
     });
     const order = await response.json().catch(() => ({}));
     if (!response.ok || order.invalidCoupon) throw new Error(order.error || 'Could not start Razorpay checkout.');
@@ -182,7 +249,14 @@ export default function CheckoutContent() {
         try {
           const verify = await fetch('/api/razorpay/verify', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ apologyId: noteId, ...payment, buyerName, buyerEmail }),
+            body: JSON.stringify({
+              apologyId: noteId,
+              ...payment,
+              buyerName,
+              buyerEmail,
+              buyerStateCode,
+              buyerStateName: selectedStateName,
+            }),
           });
           const result = await verify.json().catch(() => ({}));
           if (!verify.ok) throw new Error(result.error || 'Payment verification failed.');
@@ -206,7 +280,15 @@ export default function CheckoutContent() {
     }
     const response = await fetch('/api/cashfree/create-order', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ noteId, couponCode: activeQuote?.couponCode || '', phone: cleanPhone, buyerName, buyerEmail }),
+      body: JSON.stringify({
+        noteId,
+        couponCode: activeQuote?.couponCode || '',
+        phone: cleanPhone,
+        buyerName,
+        buyerEmail,
+        buyerStateCode,
+        buyerStateName: selectedStateName,
+      }),
     });
     const order = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(order.error || 'Could not start Cashfree checkout.');
@@ -354,6 +436,19 @@ export default function CheckoutContent() {
               <input id="checkout-buyer-email" type="email" value={buyerEmail}
                 onChange={(e) => setBuyerEmail(e.target.value)}
                 placeholder="you@example.com" autoComplete="email" />
+              <label htmlFor="checkout-buyer-state">Billing state (for GST invoice)</label>
+              <select
+                id="checkout-buyer-state"
+                value={buyerStateCode}
+                onChange={(e) => setBuyerStateCode(e.target.value)}
+              >
+                <option value="">Select state / union territory</option>
+                {INDIAN_GST_STATES.map((st) => (
+                  <option key={st.code} value={st.code}>
+                    {st.name} ({st.code})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="coupon-panel">
@@ -450,8 +545,8 @@ export default function CheckoutContent() {
         .coupon-active button { margin-left:.5rem; border:0; background:none; color:#8e4437; text-decoration:underline; cursor:pointer; }
         .buyer-fields { display:grid; gap:.45rem; margin-bottom:1rem; }
         .buyer-fields label { color:#514238; font-size:.82rem; font-weight:750; }
-        .buyer-fields input { min-height:46px; border:1px solid #dfd0c3; border-radius:12px; padding:.7rem .8rem; background:#fffdf9; color:#43332b; outline:none; }
-        .buyer-fields input:focus { border-color:#b45d50; }
+        .buyer-fields input, .buyer-fields select { min-height:46px; border:1px solid #dfd0c3; border-radius:12px; padding:.7rem .8rem; background:#fffdf9; color:#43332b; outline:none; font-size: 16px !important; }
+        .buyer-fields input:focus, .buyer-fields select:focus { border-color:#b45d50; }
         .checkout-message,.checkout-error { margin:.8rem 0 0; font-size:.84rem; line-height:1.5; }
         .checkout-message { color:#39734b; }.checkout-error { color:#a32e2e; }
         .pay-button { width:100%; min-height:56px; margin-top:1.1rem; border:0; border-radius:16px; background:#332a29; color:#fffaf5; font-size:1rem; font-weight:800; cursor:pointer; transition:transform .18s, background .18s; }

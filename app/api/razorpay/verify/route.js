@@ -43,6 +43,8 @@ export async function POST(request) {
     let buyerName = bodyBuyerName || '';
     let buyerEmail = bodyBuyerEmail || '';
     let buyerPhone = bodyBuyerPhone || '';
+    let effectiveBuyerStateCode = bodyBuyerStateCode || '';
+    let effectiveBuyerStateName = bodyBuyerStateName || '';
 
     if (body.free === true) {
       const price = await getTemplatePrice(templateId);
@@ -115,7 +117,9 @@ export async function POST(request) {
         if (tags.buyer_email) buyerEmail = tags.buyer_email;
         else if (providerOrder.customer_details?.customer_email) buyerEmail = providerOrder.customer_details.customer_email;
         if (tags.buyer_phone) buyerPhone = tags.buyer_phone;
-        else if (providerOrder.customer_details?.customer_phone) buyerPhone = providerOrder.customer_details.customer_phone;
+        else if (providerOrder.customer_details?.customer_phone) buyerPhone = providerOrder.customer_phone;
+        if (tags.buyer_state_code) effectiveBuyerStateCode = tags.buyer_state_code;
+        if (tags.buyer_state_name) effectiveBuyerStateName = tags.buyer_state_name;
       } else {
         if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
           return NextResponse.json({ error: 'Missing Razorpay payment data.' }, { status: 400 });
@@ -161,6 +165,8 @@ export async function POST(request) {
         if (trustedNotes.buyerName) buyerName = trustedNotes.buyerName;
         if (trustedNotes.buyerEmail) buyerEmail = trustedNotes.buyerEmail;
         if (trustedNotes.buyerPhone) buyerPhone = trustedNotes.buyerPhone;
+        if (trustedNotes.buyerStateCode) effectiveBuyerStateCode = trustedNotes.buyerStateCode;
+        if (trustedNotes.buyerStateName) effectiveBuyerStateName = trustedNotes.buyerStateName;
       }
     }
 
@@ -242,8 +248,8 @@ export async function POST(request) {
       buyer_name: buyerName || null,
       buyer_email: buyerEmail || null,
       buyer_phone: buyerPhone || null,
-      buyer_state_code: bodyBuyerStateCode || null,
-      buyer_state_name: bodyBuyerStateName || null,
+      buyer_state_code: effectiveBuyerStateCode || null,
+      buyer_state_name: effectiveBuyerStateName || null,
       created_at: FieldValue.serverTimestamp(),
       paid_at: FieldValue.serverTimestamp(),
     };
@@ -316,8 +322,8 @@ export async function POST(request) {
         customerName: buyerName,
         customerEmail: buyerEmail,
         customerPhone: buyerPhone,
-        buyerStateCode: bodyBuyerStateCode || '',
-        buyerStateName: bodyBuyerStateName || '',
+        buyerStateCode: effectiveBuyerStateCode || '',
+        buyerStateName: effectiveBuyerStateName || '',
       });
 
       if (autoInvoice?.id) {

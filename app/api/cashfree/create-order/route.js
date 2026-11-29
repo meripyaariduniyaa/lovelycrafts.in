@@ -20,7 +20,7 @@ function cashfreeConfig() {
 
 export async function POST(request) {
   try {
-    const { noteId, couponCode = '', phone = '', buyerName = '', buyerEmail = '' } = await request.json();
+    const { noteId, couponCode = '', phone = '', buyerName = '', buyerEmail = '', buyerStateCode = '', buyerStateName = '' } = await request.json();
     if (typeof noteId !== 'string' || !noteId.trim()) {
       return NextResponse.json({ error: 'Gift identifier is required.' }, { status: 400 });
     }
@@ -54,6 +54,8 @@ export async function POST(request) {
       buyer_name: (buyerName || '').slice(0, 100),
       buyer_email: (buyerEmail || '').slice(0, 100),
       buyer_phone: normalizedPhone,
+      buyer_state_code: String(buyerStateCode || '').slice(0, 10),
+      buyer_state_name: String(buyerStateName || '').slice(0, 100),
     };
     const response = await fetch(`${config.apiBase}/orders`, {
       method: 'POST',

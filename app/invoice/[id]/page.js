@@ -110,6 +110,8 @@ async function fetchInvoiceData(id) {
       customerName: order.buyer_name || order.customer_name || 'LovelyCrafts Customer',
       customerEmail: order.buyer_email || order.customer_email || '',
       customerPhone: order.buyer_phone || order.customer_phone || '',
+      buyerStateCode: order.buyer_state_code || '',
+      buyerStateName: order.buyer_state_name || '',
       items: [
         {
           description: templateName,
