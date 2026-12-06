@@ -1,0 +1,81 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.item {
+  position: absolute;
+  display: block;
+  color: var(--accent-primary, #a83d46);
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(1.35rem, 2.3vw, 2rem);
+  line-height: 1;
+  opacity: 0.34;
+  filter: drop-shadow(0 3px 8px rgba(92, 48, 46, 0.12));
+}
+
+.flower {
+  top: 27%;
+  left: clamp(16px, 3vw, 42px);
+  animation: floatFlower 9s var(--ease-in-out, ease-in-out) infinite alternate;
+}
+
+.envelope {
+  top: 43%;
+  right: clamp(16px, 3.5vw, 48px);
+  animation: floatEnvelope 11s var(--ease-in-out, ease-in-out) -3s infinite alternate;
+}
+
+.heart {
+  bottom: 22%;
+  left: clamp(18px, 4vw, 54px);
+  animation: floatHeart 10s var(--ease-in-out, ease-in-out) -5s infinite alternate;
+}
+
+.sparkle {
+  right: clamp(18px, 3vw, 42px);
+  bottom: 19%;
+  animation: floatSparkle 8s var(--ease-in-out, ease-in-out) -2s infinite alternate;
+}
+
+@keyframes floatFlower {
+  from { transform: translate3d(0, -5px, 0) rotate(-8deg); opacity: 0.24; }
+  to { transform: translate3d(4px, 8px, 0) rotate(7deg); opacity: 0.4; }
+}
+
+@keyframes floatEnvelope {
+  from { transform: translate3d(0, 7px, 0) rotate(6deg); opacity: 0.25; }
+  to { transform: translate3d(-5px, -8px, 0) rotate(-5deg); opacity: 0.42; }
+}
+
+@keyframes floatHeart {
+  from { transform: translate3d(0, 6px, 0) rotate(-9deg); opacity: 0.22; }
+  to { transform: translate3d(5px, -7px, 0) rotate(8deg); opacity: 0.38; }
+}
+
+@keyframes floatSparkle {
+  from { transform: translate3d(0, -6px, 0) rotate(-12deg); opacity: 0.24; }
+  to { transform: translate3d(-4px, 7px, 0) rotate(12deg); opacity: 0.43; }
+}
+
+@media (max-width: 760px) {
+  .envelope,
+  .heart {
+    display: none;
+  }
+
+  .item {
+    font-size: 1.3rem;
+    opacity: 0.27;
+  }
+}
+
+@media (max-width: 540px), (prefers-reduced-motion: reduce) {
+  .layer {
+    display: none;
+  }
+}

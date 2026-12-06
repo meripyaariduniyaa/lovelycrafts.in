@@ -7,6 +7,8 @@ import Footer from '@/components/Footer';
 import StickyCtaBar from '@/components/StickyCtaBar';
 import AnyaAssistant from '@/components/AnyaAssistant';
 import PetalOverlay from '@/components/PetalOverlay';
+import FloatingKeepsakes from '@/components/FloatingKeepsakes';
+import { isPublicDiscoveryRoute } from '@/lib/floating-keepsakes';
 import InitialPageLoader from '@/components/InitialPageLoader';
 import MobileTabBar from '@/components/MobileTabBar';
 import MobileMoreSheet from '@/components/MobileMoreSheet';
@@ -30,6 +32,7 @@ export default function SiteChrome({ children }) {
   const hideTabBar = tabBarHiddenRoutes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
+  const showFloatingKeepsakes = !hideSiteChrome && isPublicDiscoveryRoute(pathname);
 
   return (
     <>
@@ -43,14 +46,15 @@ export default function SiteChrome({ children }) {
         We use a CSS class so it can be overridden per-page if needed.
       */}
       <div
-        className={
+        className={`${
           hideSiteChrome
             ? 'page-content immersive-flow'
             : hideTabBar
               ? 'page-content'
               : 'page-content page-content--with-tabbar'
-        }
+        }${showFloatingKeepsakes ? ' page-content--decorated' : ''}`}
       >
+        {showFloatingKeepsakes && <FloatingKeepsakes />}
         {children}
       </div>
 

@@ -3,6 +3,7 @@ import './mobile-compact.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import SiteChrome from '@/components/SiteChrome';
 import Oneko from '@/components/Oneko';
+import CustomCursor from '@/components/CustomCursor';
 import { siteMetadata, SITE_URL, SITE_NAME, DEFAULT_DESCRIPTION, CONTACT_EMAIL, INSTAGRAM_URL, X_URL } from '@/lib/seo';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 
@@ -84,6 +85,7 @@ export default function RootLayout({ children }) {
         <AuthProvider>
           <SiteChrome>{children}</SiteChrome>
           <Oneko />
+          <CustomCursor />
         </AuthProvider>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema).replace(/</g, '\\u003c') }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema).replace(/</g, '\\u003c') }} />
