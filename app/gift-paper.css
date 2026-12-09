@@ -1,0 +1,402 @@
+:root {
+  --lc-paper: #fffaf2;
+  --lc-paper-edge: #f7e3e8;
+  --lc-blush: #f8dce6;
+  --lc-blush-strong: #cf5579;
+  --lc-wine: #8d303a;
+  --lc-ink: #292521;
+  --lc-muted: #635d56;
+}
+
+/* Quiet paper-toned chrome with the existing brand and navigation intact. */
+.topbar {
+  background: rgba(255, 250, 242, 0.96) !important;
+  border-bottom: 1px solid #efcbd5 !important;
+  box-shadow: 0 3px 12px rgba(72, 42, 37, 0.045) !important;
+}
+
+.topbar-inner { max-width: 1320px; }
+.nav-link { color: #544842; transition: color 160ms ease, background-color 160ms ease; }
+.nav-link:hover,
+.nav-link.active { background: #f8e5eb; color: var(--lc-wine); }
+.nav-user-pill { border-color: #e7c5cf; background: #fff6f7; }
+.header-create-button,
+.mobile-header-cta {
+  border: 1px solid #c87888 !important;
+  border-radius: 999px !important;
+  background: var(--lc-wine) !important;
+  color: #fffaf2 !important;
+  box-shadow: none !important;
+}
+
+.site-footer {
+  position: relative;
+  border-top: 1px solid #edcbd4 !important;
+  background: var(--lc-paper) !important;
+  box-shadow: none !important;
+}
+
+.site-footer::before {
+  content: '';
+  position: absolute;
+  inset: -12px 0 auto;
+  height: 12px;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, var(--lc-paper-edge) 25%, transparent 25%) 0 0 / 24px 12px repeat-x,
+    linear-gradient(225deg, var(--lc-paper-edge) 25%, transparent 25%) 0 0 / 24px 12px repeat-x;
+}
+
+.footer-promo-card {
+  border-color: #edc6d1 !important;
+  border-radius: 20px !important;
+  background: #f8e3e9 !important;
+  box-shadow: none !important;
+}
+
+/* Apply the paper treatment only to public marketing page bodies. */
+.page-content--gift-paper { background-color: var(--lc-paper); }
+
+.page-content--gift-paper .lc-page-shell,
+.page-content--gift-paper .lc-marketplace-page,
+.page-content--gift-paper .tools-page-shell,
+.page-content--gift-paper .b2b-wrapper {
+  background: var(--lc-paper) !important;
+  background-image: none !important;
+}
+
+.page-content--gift-paper .hero-section,
+.page-content--gift-paper .tools-hero {
+  border: 1px solid #edc5d1 !important;
+  border-radius: 24px !important;
+  background: #f8e0e8 !important;
+  box-shadow: 0 8px 22px rgba(82, 45, 48, 0.055) !important;
+}
+
+.page-content--gift-paper .hero-section h1,
+.page-content--gift-paper .hero-section h2,
+.page-content--gift-paper .hero-section p,
+.page-content--gift-paper .tools-hero-title {
+  color: var(--lc-ink) !important;
+}
+
+.page-content--gift-paper .lc-home-content,
+.page-content--gift-paper .lc-marketplace-page .main-content {
+  width: min(100% - 2rem, 1200px);
+}
+
+.page-content--gift-paper .lc-hero {
+  border: 1px solid #ead1cd;
+  border-radius: 24px;
+  background: #f8eee5;
+  box-shadow: 0 10px 28px rgba(62, 43, 34, 0.055);
+}
+
+.page-content--gift-paper .lc-button { border-radius: 999px; }
+.page-content--gift-paper .lc-button-primary { background: var(--lc-wine); color: #fffaf2; box-shadow: none; }
+.page-content--gift-paper .lc-button-primary:hover { background: #74242e; box-shadow: none; }
+
+/* Full-width blush collection band with paper-cut edges. */
+.page-content--gift-paper .lc-catalog-section {
+  position: relative;
+  isolation: isolate;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding: 64px max(24px, calc((100vw - 1200px) / 2));
+  background: var(--lc-blush);
+}
+
+.page-content--gift-paper .lc-catalog-section::before,
+.page-content--gift-paper .lc-catalog-section::after,
+.page-content--gift-paper .lc-trust-strip::before,
+.page-content--gift-paper .lc-trust-strip::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  height: 12px;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, var(--lc-paper) 25%, transparent 25%) 0 0 / 24px 12px repeat-x,
+    linear-gradient(225deg, var(--lc-paper) 25%, transparent 25%) 0 0 / 24px 12px repeat-x;
+}
+
+.page-content--gift-paper .lc-catalog-section::before,
+.page-content--gift-paper .lc-trust-strip::before { top: 0; }
+
+.page-content--gift-paper .lc-catalog-section::after,
+.page-content--gift-paper .lc-trust-strip::after { bottom: 0; transform: rotate(180deg); }
+
+.page-content--gift-paper .lc-catalog-section .lc-section-heading { margin-bottom: 28px; }
+.page-content--gift-paper .lc-home .templates-catalog { padding: 0; border: 0; background: transparent; }
+.page-content--gift-paper .lc-home .template-results-count { color: #5f4b50; }
+
+/* Gift-card artwork: each keeps its own product accent, softened into paper. */
+.page-content--gift-paper .templates-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+
+.page-content--gift-paper .template-card--catalog {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid #ecd5db;
+  border-radius: 22px;
+  background: #fffdf9;
+  box-shadow: 0 8px 20px rgba(73, 40, 48, 0.07);
+  transition: transform 180ms var(--ease-out), border-color 180ms ease;
+}
+
+.page-content--gift-paper .template-card-art {
+  min-height: 176px;
+  overflow: visible;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--template-accent, #a83d46) 27%, #fffaf2) !important;
+}
+
+.page-content--gift-paper .template-card-art::after {
+  z-index: -1;
+  left: -8%;
+  bottom: -22px;
+  width: 116%;
+  height: 48px;
+  border: 0;
+  border-radius: 50% 50% 0 0 / 85% 85% 0 0;
+  background: #fffdf9;
+  transform: none;
+}
+
+.page-content--gift-paper .template-card-art-icon {
+  margin-top: -8px;
+  color: #332a28;
+  font-size: 4rem;
+  filter: none;
+}
+
+.page-content--gift-paper .template-card-badge {
+  top: 14px;
+  left: 14px;
+  background: rgba(255, 253, 249, 0.94);
+  color: var(--lc-wine);
+}
+
+.page-content--gift-paper .template-card-art-label {
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+  background: transparent;
+  color: #66545a;
+  font-size: 0.56rem;
+}
+
+.page-content--gift-paper .template-card-price-pill {
+  position: absolute;
+  z-index: 3;
+  bottom: -24px;
+  left: 50%;
+  display: grid;
+  width: 62px;
+  height: 62px;
+  align-content: center;
+  justify-items: center;
+  border: 4px solid #fffdf9;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--template-accent, #a83d46) 28%, #fffaf2);
+  color: color-mix(in srgb, var(--template-accent, #a83d46) 72%, #302823);
+  line-height: 1.05;
+  transform: translateX(-50%);
+}
+
+.page-content--gift-paper .template-card-price-pill strong { font-size: 0.82rem; font-weight: 800; }
+.page-content--gift-paper .template-card-price-pill del { margin-top: 2px; font-size: 0.55rem; opacity: 0.72; }
+
+.page-content--gift-paper .template-card-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 30px 20px 20px;
+}
+
+.page-content--gift-paper .template-card-heading { align-items: flex-start; }
+.page-content--gift-paper .template-card-category { color: var(--lc-wine); letter-spacing: 0.06em; }
+.page-content--gift-paper .template-card-time { padding: 4px 8px; border-radius: 999px; background: #f8e9e8; }
+.page-content--gift-paper .template-card--catalog h2 { color: var(--lc-ink); font-size: 1.18rem; }
+.page-content--gift-paper .template-card--catalog .template-desc { color: #665d57; line-height: 1.55; }
+.page-content--gift-paper .template-feature-list { margin-bottom: 18px; color: #5f5751; }
+.page-content--gift-paper .template-feature-list li::before { color: var(--lc-wine); }
+
+.page-content--gift-paper .template-card-footer {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid #f0e2e2;
+}
+
+.page-content--gift-paper .template-card-availability {
+  margin: 0;
+  color: #5e6659;
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.page-content--gift-paper .template-card-availability.is-unavailable { color: #8d5a53; }
+.page-content--gift-paper .template-card-actions { gap: 8px !important; }
+.page-content--gift-paper .template-card-actions .btn-secondary { border: 1px solid #d98ea0; background: #fffdf9; color: var(--lc-wine); }
+.page-content--gift-paper .template-card-actions .template-create-link:not([aria-disabled="true"]) { border: 1px solid var(--lc-wine); background: var(--lc-wine); color: #fffaf2; }
+.page-content--gift-paper .template-card--catalog[aria-disabled="true"] { opacity: 0.72; }
+
+@media (hover: hover) and (pointer: fine) {
+  .page-content--gift-paper .template-card--catalog:hover {
+    border-color: #d49aaa;
+    box-shadow: 0 8px 20px rgba(73, 40, 48, 0.07);
+    transform: translateY(-3px);
+  }
+}
+
+/* Trust statements keep their original copy and become three quiet cards. */
+.page-content--gift-paper .lc-trust-strip {
+  position: relative;
+  width: 100vw;
+  margin: 0 0 64px calc(50% - 50vw);
+  padding: 52px max(24px, calc((100vw - 1200px) / 2));
+  border: 0;
+  background: #f9eee7;
+}
+
+.page-content--gift-paper .lc-trust-card {
+  min-height: 104px;
+  padding: 20px;
+  border: 1px solid #ebd8d1;
+  border-radius: 18px;
+  background: #fffdf9;
+  box-shadow: 0 5px 14px rgba(70, 45, 36, 0.045);
+}
+
+.page-content--gift-paper .lc-trust-card > span { color: var(--lc-wine); }
+.page-content--gift-paper .lc-trust-card strong { color: var(--lc-ink); font-size: 0.86rem; }
+.page-content--gift-paper .lc-trust-card small { color: var(--lc-muted); font-size: 0.74rem; }
+
+/* The closing moment is the page's strongest color block. */
+.page-content--gift-paper .lc-final-cta {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(180px, 0.65fr) minmax(0, 1.35fr);
+  align-items: center;
+  gap: clamp(24px, 6vw, 72px);
+  overflow: hidden;
+  margin-bottom: 32px;
+  padding: clamp(36px, 6vw, 72px);
+  border: 0;
+  border-radius: 26px;
+  background: var(--lc-blush-strong);
+  color: #fffaf2;
+  text-align: left;
+}
+
+.page-content--gift-paper .lc-final-cta::before,
+.page-content--gift-paper .lc-final-cta::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 12px;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, var(--lc-paper) 25%, transparent 25%) 0 0 / 24px 12px repeat-x,
+    linear-gradient(225deg, var(--lc-paper) 25%, transparent 25%) 0 0 / 24px 12px repeat-x;
+}
+
+.page-content--gift-paper .lc-final-cta::before { top: 0; }
+.page-content--gift-paper .lc-final-cta::after { bottom: 0; transform: rotate(180deg); }
+.page-content--gift-paper .lc-final-cta-copy { position: relative; z-index: 1; }
+.page-content--gift-paper .lc-final-cta .lc-eyebrow { color: #fff4f2; }
+.page-content--gift-paper .lc-final-cta h2 { color: #fffdf9; }
+.page-content--gift-paper .lc-final-cta > .lc-final-cta-copy > p:not(.lc-eyebrow) { color: #fff2ee; }
+.page-content--gift-paper .lc-final-cta .lc-button-primary { background: #fffaf2; color: var(--lc-wine); }
+.page-content--gift-paper .lc-final-cta .lc-button-primary:hover { background: #f8e8e7; color: #74242e; }
+
+.page-content--gift-paper .lc-final-cta-art {
+  position: relative;
+  display: grid;
+  min-height: 210px;
+  place-items: center;
+}
+
+.page-content--gift-paper .lc-final-cta-envelope {
+  position: relative;
+  display: grid;
+  width: 164px;
+  height: 112px;
+  place-items: center;
+  border: 1px solid #e9cbd0;
+  border-radius: 12px;
+  background: #fffaf2;
+  box-shadow: 0 12px 24px rgba(69, 25, 39, 0.14);
+  transform: rotate(-5deg);
+}
+
+.page-content--gift-paper .lc-final-cta-envelope::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 58%;
+  border-radius: 11px 11px 0 0;
+  background: #f4d4dd;
+  clip-path: polygon(0 0, 50% 75%, 100% 0);
+}
+
+.page-content--gift-paper .lc-final-cta-envelope span {
+  position: relative;
+  z-index: 1;
+  margin-top: 24px;
+  color: var(--lc-wine);
+  font: 2.2rem/1 var(--font-display);
+}
+
+.page-content--gift-paper .lc-final-cta-seal {
+  position: absolute;
+  right: 4%;
+  bottom: 14%;
+  padding: 8px 12px;
+  border: 1px solid #edc9d2;
+  border-radius: 999px;
+  background: #fffaf2;
+  color: var(--lc-wine);
+  font-size: 0.66rem;
+  font-weight: 700;
+  transform: rotate(5deg);
+}
+
+/* Preserve the wedding collection's gold details while matching the paper surface. */
+.page-content--gift-paper .shaadi-shell { color: #402f28; }
+.page-content--gift-paper .shaadi-hero { background: #f8e8e7; border-color: #e9cdd0; box-shadow: none; }
+.page-content--gift-paper .shaadi-template-card { border-radius: 20px; box-shadow: 0 7px 18px rgba(73, 40, 48, 0.06); }
+
+@media (max-width: 900px) {
+  .page-content--gift-paper .templates-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-content--gift-paper .lc-final-cta { grid-template-columns: minmax(140px, 0.6fr) minmax(0, 1.4fr); }
+}
+
+@media (max-width: 640px) {
+  .topbar { border-bottom-color: #efcbd5 !important; }
+  .page-content--gift-paper .lc-home-content,
+  .page-content--gift-paper .lc-marketplace-page .main-content { width: min(100% - 1.25rem, 1200px); }
+  .page-content--gift-paper .lc-catalog-section { padding: 48px 20px; }
+  .page-content--gift-paper .lc-catalog-section .lc-section-heading { margin-bottom: 22px; }
+  .page-content--gift-paper .lc-home .templates-catalog { padding: 0; }
+  .page-content--gift-paper .templates-grid { grid-template-columns: 1fr; gap: 16px; }
+  .page-content--gift-paper .template-card--catalog { max-width: 440px; width: 100%; margin-inline: auto; }
+  .page-content--gift-paper .lc-trust-strip { grid-template-columns: 1fr; gap: 12px; padding: 44px 20px; }
+  .page-content--gift-paper .lc-trust-card { min-height: 88px; }
+  .page-content--gift-paper .lc-final-cta { grid-template-columns: 1fr; gap: 8px; padding: 40px 22px; text-align: center; }
+  .page-content--gift-paper .lc-final-cta-art { min-height: 170px; }
+  .page-content--gift-paper .lc-final-cta-envelope { width: 142px; height: 98px; }
+  .page-content--gift-paper .lc-final-cta-seal { right: 13%; bottom: 4%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-content--gift-paper .template-card--catalog { transition: none; }
+  .page-content--gift-paper .template-card--catalog:hover { transform: none; }
+}

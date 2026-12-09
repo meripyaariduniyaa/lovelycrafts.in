@@ -1,5 +1,6 @@
 import './globals.css';
 import './mobile-compact.css';
+import './gift-paper.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import SiteChrome from '@/components/SiteChrome';
 import Oneko from '@/components/Oneko';

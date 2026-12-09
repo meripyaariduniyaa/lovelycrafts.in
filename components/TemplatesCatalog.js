@@ -325,10 +325,14 @@ export default function TemplatesCatalog({ templates }) {
                 transition={springs.smooth}
                 className="template-card template-card--catalog"
               >
-                <div className="template-card-art" style={{ background: template.gradient }}>
+                <div className="template-card-art" style={{ '--template-accent': template.accentColor }}>
                   <span className="template-card-art-icon" aria-hidden="true">{template.emoji}</span>
                   <span className="template-card-badge">{activeBadge}</span>
                   <span className="template-card-art-label">Interactive digital experience</span>
+                  <span className="template-card-price-pill" aria-label={`Price ₹${activePrice}`}>
+                    <strong>₹{activePrice}</strong>
+                    {isAvailable && activeBasePrice > activePrice && <del>₹{activeBasePrice}</del>}
+                  </span>
                 </div>
 
                 <div className="template-card-body">
@@ -343,18 +347,10 @@ export default function TemplatesCatalog({ templates }) {
                   <ul className="template-feature-list">
                     {template.features.map((feature) => <li key={feature}>{feature}</li>)}
                   </ul>
-                  <div className="template-card-footer" style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem', marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '0 4px' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                        <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#e11d48' }}>₹{activePrice}</span>
-                        {isAvailable && activeBasePrice > activePrice && (
-                          <span style={{ fontSize: '0.82rem', color: '#94a3b8', textDecoration: 'line-through' }}>₹{activeBasePrice}</span>
-                        )}
-                      </div>
-                      <span style={{ fontSize: '0.72rem', color: isAvailable ? '#43332b' : '#f7eee4', fontWeight: 700, background: isAvailable ? '#ecfdf5' : '#fff7ed', padding: '2px 8px', borderRadius: '99px' }}>
-                        {isAvailable ? 'One-Time • Instant Access' : 'Currently unavailable'}
-                      </span>
-                    </div>
+                  <div className="template-card-footer">
+                    <p className={`template-card-availability${isAvailable ? '' : ' is-unavailable'}`}>
+                      {isAvailable ? 'One-Time · Instant Access' : 'Currently unavailable'}
+                    </p>
                     {/* Distinct Preview + Personalize actions, mobile 44px minimum touch */}
                     <div className="template-card-actions" style={{ width: '100%', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
                       <PreviewDemoButton

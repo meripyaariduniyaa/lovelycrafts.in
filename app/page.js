@@ -185,9 +185,9 @@ export default function Home() {
         </section>
 
         <section className="lc-trust-strip" aria-label="About LovelyCrafts gifts">
-          <div><span aria-hidden="true">✦</span><strong>Choose an experience</strong><small>Each template has its own story and interactions.</small></div>
-          <div><span aria-hidden="true">♡</span><strong>Add your memories</strong><small>Personalize with the fields your template supports.</small></div>
-          <div><span aria-hidden="true">↗</span><strong>Share your finished gift</strong><small>Send its link through the app you already use.</small></div>
+          <div className="lc-trust-card"><span aria-hidden="true">✦</span><strong>Choose an experience</strong><small>Each template has its own story and interactions.</small></div>
+          <div className="lc-trust-card"><span aria-hidden="true">♡</span><strong>Add your memories</strong><small>Personalize with the fields your template supports.</small></div>
+          <div className="lc-trust-card"><span aria-hidden="true">↗</span><strong>Share your finished gift</strong><small>Send its link through the app you already use.</small></div>
         </section>
 
         <section className="lc-faq-section" aria-labelledby="home-faq-title">
@@ -216,10 +216,16 @@ export default function Home() {
         </section>
 
         <section className="lc-final-cta" aria-labelledby="final-cta-title">
-          <p className="lc-eyebrow">Make their next notification special</p>
-          <h2 id="final-cta-title">Some feelings deserve more than a text.</h2>
-          <p>Find a digital gift, add your own touch, and send a moment they can keep coming back to.</p>
-          <Link href="/templates" data-analytics-event="view_gift_templates" className="lc-button lc-button-primary">Explore the gifts <span aria-hidden="true">→</span></Link>
+          <div className="lc-final-cta-art" aria-hidden="true">
+            <div className="lc-final-cta-envelope"><span>♡</span></div>
+            <span className="lc-final-cta-seal">Made for you</span>
+          </div>
+          <div className="lc-final-cta-copy">
+            <p className="lc-eyebrow">Make their next notification special</p>
+            <h2 id="final-cta-title">Some feelings deserve more than a text.</h2>
+            <p>Find a digital gift, add your own touch, and send a moment they can keep coming back to.</p>
+            <Link href="/templates" data-analytics-event="view_gift_templates" className="lc-button lc-button-primary">Explore the gifts <span aria-hidden="true">→</span></Link>
+          </div>
         </section>
       </div>
     </main>

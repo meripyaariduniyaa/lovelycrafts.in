@@ -9,6 +9,7 @@ import AnyaAssistant from '@/components/AnyaAssistant';
 import PetalOverlay from '@/components/PetalOverlay';
 import FloatingKeepsakes from '@/components/FloatingKeepsakes';
 import { isPublicDiscoveryRoute } from '@/lib/floating-keepsakes';
+import { isMarketingRoute } from '@/lib/marketing-routes';
 import InitialPageLoader from '@/components/InitialPageLoader';
 import MobileTabBar from '@/components/MobileTabBar';
 import MobileMoreSheet from '@/components/MobileMoreSheet';
@@ -33,6 +34,7 @@ export default function SiteChrome({ children }) {
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
   const showFloatingKeepsakes = !hideSiteChrome && isPublicDiscoveryRoute(pathname);
+  const showGiftPaperStyle = !hideSiteChrome && isMarketingRoute(pathname);
 
   return (
     <>
@@ -52,7 +54,7 @@ export default function SiteChrome({ children }) {
             : hideTabBar
               ? 'page-content'
               : 'page-content page-content--with-tabbar'
-        }${showFloatingKeepsakes ? ' page-content--decorated' : ''}`}
+        }${showFloatingKeepsakes ? ' page-content--decorated' : ''}${showGiftPaperStyle ? ' page-content--gift-paper' : ''}`}
       >
         {showFloatingKeepsakes && <FloatingKeepsakes />}
         {children}
