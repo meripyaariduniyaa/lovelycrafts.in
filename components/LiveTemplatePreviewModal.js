@@ -10,6 +10,7 @@ import { getMockPreviewNote } from '@/lib/mockPreviewNotes';
 import { templates } from '@/lib/templates';
 import { emotionalTemplates } from '@/lib/emotionalTemplates';
 import { triggerHaptic } from '@/lib/haptics';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 const MotionLink = motion.create(Link);
 
@@ -126,7 +127,7 @@ export default function LiveTemplatePreviewModal({ templateId, onClose }) {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
-                <span style={{ fontSize: '1.5rem', flexShrink: 0 }}>{templateInfo.icon}</span>
+                <TemplateClayIcon templateId={templateId} size={28} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <h3 style={{ color: '#292521', fontSize: '0.95rem', fontWeight: 800, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

@@ -12,6 +12,7 @@ import { springs } from '@/lib/motion';
 import { createKeepsakePoster } from '@/components/KeepsakePoster';
 import ConfettiOverlay from '@/components/templates/common/ConfettiOverlay';
 import { triggerHaptic } from '@/lib/haptics';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 const formatRupees = (paise) =>
   new Intl.NumberFormat('en-IN', {
@@ -541,7 +542,10 @@ function SuccessContent() {
               <div className="lc-receipt-rows">
                 <div className="lc-receipt-row">
                   <span>Experience</span>
-                  <strong>{templateMeta?.emoji} {templateMeta?.title || 'Interactive Gift'}</strong>
+                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <TemplateClayIcon templateId={templateMeta?.id} size={20} />
+                    <span>{templateMeta?.title || 'Interactive Gift'}</span>
+                  </strong>
                 </div>
                 {orderInfo?.orderId && (
                   <div className="lc-receipt-row">

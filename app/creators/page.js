@@ -6,6 +6,7 @@ import { signInWithGoogle } from '@/lib/firebase';
 import { useAuth } from '@/components/AuthProvider';
 import { CREATOR_TIERS } from '@/lib/creator-club';
 import { triggerHaptic } from '@/lib/haptics';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 const SHOWCASE_EXPERIENCES = [
   {
@@ -428,7 +429,7 @@ export default function CreatorsLandingPage() {
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                    <div style={{ fontSize: '2.4rem' }}>{exp.icon}</div>
+                    <TemplateClayIcon templateId={exp.id} size={42} />
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#43332b', background: '#ffe4e6', padding: '3px 10px', borderRadius: '999px' }}>
                       {exp.badge}
                     </span>

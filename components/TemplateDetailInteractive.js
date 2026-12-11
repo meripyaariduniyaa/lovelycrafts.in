@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { springs } from '@/lib/motion';
 import { triggerHaptic } from '@/lib/haptics';
 import PreviewDemoButton from '@/components/PreviewDemoButton';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 export default function TemplateDetailInteractive({ template }) {
   const [activeSlide, setActiveSlide] = useState(0);
@@ -35,8 +36,8 @@ export default function TemplateDetailInteractive({ template }) {
       bg: template.gradient,
       content: (
         <div style={{ textAlign: 'center', color: '#fff', padding: '1rem' }}>
-          <div style={{ fontSize: '4.5rem', marginBottom: '0.5rem', filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.2))' }}>
-            {template.emoji || template.icon}
+          <div style={{ display: 'inline-flex', justifyContent: 'center', marginBottom: '0.5rem' }}>
+            <TemplateClayIcon templateId={template.id} size={76} />
           </div>
           <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>{template.title}</div>
           <div style={{ fontSize: '0.82rem', opacity: 0.9, marginTop: '4px' }}>

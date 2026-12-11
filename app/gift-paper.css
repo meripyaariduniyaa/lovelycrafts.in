@@ -132,33 +132,37 @@
 .page-content--gift-paper .lc-home .template-results-count { color: #5f4b50; }
 
 /* Gift-card artwork: each keeps its own product accent, softened into paper. */
-.page-content--gift-paper .templates-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.page-content--gift-paper .templates-grid {
+  grid-template-columns: repeat(auto-fit, minmax(238px, 1fr));
+  gap: 14px;
+}
 
 .page-content--gift-paper .template-card--catalog {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  border: 1px solid #ecd5db;
-  border-radius: 22px;
+  border: 1px solid #efced7;
+  border-radius: 18px;
   background: #fffdf9;
-  box-shadow: 0 8px 20px rgba(73, 40, 48, 0.07);
+  box-shadow: 0 6px 16px rgba(73, 40, 48, 0.06);
   transition: transform 180ms var(--ease-out), border-color 180ms ease;
 }
 
 .page-content--gift-paper .template-card-art {
-  min-height: 176px;
+  min-height: 102px;
+  padding: 10px 12px 14px;
   overflow: visible;
   isolation: isolate;
-  background: color-mix(in srgb, var(--template-accent, #a83d46) 27%, #fffaf2) !important;
+  background: color-mix(in srgb, var(--template-accent, #a83d46) 24%, #fffaf2) !important;
 }
 
 .page-content--gift-paper .template-card-art::after {
   z-index: -1;
   left: -8%;
-  bottom: -22px;
+  bottom: -14px;
   width: 116%;
-  height: 48px;
+  height: 32px;
   border: 0;
   border-radius: 50% 50% 0 0 / 85% 85% 0 0;
   background: #fffdf9;
@@ -166,48 +170,46 @@
 }
 
 .page-content--gift-paper .template-card-art-icon {
-  margin-top: -8px;
-  color: #332a28;
-  font-size: 4rem;
+  margin-top: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   filter: none;
 }
 
 .page-content--gift-paper .template-card-badge {
-  top: 14px;
-  left: 14px;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  font-size: 0.56rem;
   background: rgba(255, 253, 249, 0.94);
   color: var(--lc-wine);
 }
 
 .page-content--gift-paper .template-card-art-label {
-  top: auto;
-  right: 12px;
-  bottom: 12px;
-  background: transparent;
-  color: #66545a;
-  font-size: 0.56rem;
+  display: none;
 }
 
 .page-content--gift-paper .template-card-price-pill {
   position: absolute;
   z-index: 3;
-  bottom: -24px;
+  bottom: -16px;
   left: 50%;
   display: grid;
-  width: 62px;
-  height: 62px;
+  width: 48px;
+  height: 48px;
   align-content: center;
   justify-items: center;
-  border: 4px solid #fffdf9;
+  border: 3px solid #fffdf9;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--template-accent, #a83d46) 28%, #fffaf2);
+  background: color-mix(in srgb, var(--template-accent, #a83d46) 26%, #fffaf2);
   color: color-mix(in srgb, var(--template-accent, #a83d46) 72%, #302823);
-  line-height: 1.05;
+  line-height: 1.02;
   transform: translateX(-50%);
 }
 
-.page-content--gift-paper .template-card-price-pill strong { font-size: 0.82rem; font-weight: 800; }
-.page-content--gift-paper .template-card-price-pill del { margin-top: 2px; font-size: 0.55rem; opacity: 0.72; }
+.page-content--gift-paper .template-card-price-pill strong { font-size: 0.74rem; font-weight: 800; }
+.page-content--gift-paper .template-card-price-pill del { margin-top: 1px; font-size: 0.5rem; opacity: 0.72; }
 
 .page-content--gift-paper .template-card-body {
   position: relative;
@@ -215,22 +217,31 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 30px 20px 20px;
+  padding: 22px 14px 14px;
 }
 
-.page-content--gift-paper .template-card-heading { align-items: flex-start; }
-.page-content--gift-paper .template-card-category { color: var(--lc-wine); letter-spacing: 0.06em; }
-.page-content--gift-paper .template-card-time { padding: 4px 8px; border-radius: 999px; background: #f8e9e8; }
-.page-content--gift-paper .template-card--catalog h2 { color: var(--lc-ink); font-size: 1.18rem; }
-.page-content--gift-paper .template-card--catalog .template-desc { color: #665d57; line-height: 1.55; }
-.page-content--gift-paper .template-feature-list { margin-bottom: 18px; color: #5f5751; }
+.page-content--gift-paper .template-card-heading { align-items: flex-start; gap: 6px; }
+.page-content--gift-paper .template-card-category { color: var(--lc-wine); letter-spacing: 0.05em; font-size: 0.6rem; }
+.page-content--gift-paper .template-card-time { padding: 3px 7px; border-radius: 999px; background: #f8e9e8; font-size: 0.62rem; }
+.page-content--gift-paper .template-card--catalog h2 { color: var(--lc-ink); font-size: 1.05rem; line-height: 1.25; margin-top: 2px; }
+.page-content--gift-paper .template-card--catalog .template-desc {
+  color: #665d57;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  margin-top: 5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.page-content--gift-paper .template-feature-list { gap: 3px; margin: 8px 0 10px; color: #5f5751; font-size: 0.7rem; }
 .page-content--gift-paper .template-feature-list li::before { color: var(--lc-wine); }
 
 .page-content--gift-paper .template-card-footer {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   margin-top: auto;
-  padding-top: 14px;
+  padding-top: 10px;
   border-top: 1px solid #f0e2e2;
 }
 
@@ -383,11 +394,13 @@
   .topbar { border-bottom-color: #efcbd5 !important; }
   .page-content--gift-paper .lc-home-content,
   .page-content--gift-paper .lc-marketplace-page .main-content { width: min(100% - 1.25rem, 1200px); }
-  .page-content--gift-paper .lc-catalog-section { padding: 48px 20px; }
-  .page-content--gift-paper .lc-catalog-section .lc-section-heading { margin-bottom: 22px; }
+  .page-content--gift-paper .lc-catalog-section { padding: 28px 14px; }
+  .page-content--gift-paper .lc-catalog-section .lc-section-heading { margin-bottom: 16px; }
   .page-content--gift-paper .lc-home .templates-catalog { padding: 0; }
-  .page-content--gift-paper .templates-grid { grid-template-columns: 1fr; gap: 16px; }
+  .page-content--gift-paper .templates-grid { grid-template-columns: 1fr; gap: 12px; }
   .page-content--gift-paper .template-card--catalog { max-width: 440px; width: 100%; margin-inline: auto; }
+  .page-content--gift-paper .template-card-art { min-height: 90px; }
+  .page-content--gift-paper .template-card-body { padding: 20px 14px 12px; }
   .page-content--gift-paper .lc-trust-strip { grid-template-columns: 1fr; gap: 12px; padding: 44px 20px; }
   .page-content--gift-paper .lc-trust-card { min-height: 88px; }
   .page-content--gift-paper .lc-final-cta { grid-template-columns: 1fr; gap: 8px; padding: 40px 22px; text-align: center; }

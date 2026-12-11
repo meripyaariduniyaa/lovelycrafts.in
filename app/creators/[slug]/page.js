@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { templates } from '@/lib/templates';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 export default function PublicCreatorPage() {
   const params = useParams();
@@ -300,7 +301,7 @@ export default function PublicCreatorPage() {
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                    <div style={{ fontSize: '2.5rem' }}>{template.icon || '🎁'}</div>
+                    <TemplateClayIcon templateId={template.id} size={44} />
                     <span style={{ background: '#ffe4e6', color: '#a64036', padding: '3px 10px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 800 }}>
                       Recommended ✨
                     </span>

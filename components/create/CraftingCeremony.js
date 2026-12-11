@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { springs } from '@/lib/motion';
 import { playSfx } from '@/lib/sfx';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 /**
  * CraftingCeremony - Unforgettable ceremonial sealing ritual for the creation flow.
@@ -202,7 +203,7 @@ export default function CraftingCeremony({ template, recipientName, noteId, rout
             {/* Letter Header */}
             <div className="flex items-center justify-between border-b border-amber-100/70 pb-2">
               <div className="flex items-center gap-1.5">
-                <span className="text-base">{template?.icon || '💌'}</span>
+                <TemplateClayIcon templateId={template?.id} size={20} />
                 <span className="text-xs font-semibold tracking-wider uppercase text-amber-900/70">
                   {template?.title || 'Lovely Craft'}
                 </span>

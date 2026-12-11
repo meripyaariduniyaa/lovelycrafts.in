@@ -14,6 +14,7 @@ import { triggerHaptic } from '@/lib/haptics';
 import LiveStudioPreview from '@/components/create/LiveStudioPreview';
 import InspirationVault from '@/components/create/InspirationVault';
 import CraftingCeremony from '@/components/create/CraftingCeremony';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 /* ─────────────────────────────────────────────────────────
    TEMPLATE CONFIG
@@ -672,7 +673,7 @@ function CreatePageContent() {
               fontFamily: "'Inter', sans-serif",
             }}
           >
-            <span style={{ fontSize: '1.1rem', lineHeight: 1 }}>{activeTemplate.emoji}</span>
+            <TemplateClayIcon templateId={activeTemplate.id} size={22} />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '200px' }}>
               {activeTemplate.title}
             </span>
@@ -1128,7 +1129,7 @@ function CreatePageContent() {
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '1.1rem' }}>{activeTemplate.emoji}</span>
+                        <TemplateClayIcon templateId={activeTemplate.id} size={20} />
                         <span style={{ fontSize: '0.92rem', fontWeight: 700, color: '#ffffff', fontFamily: "'Inter', sans-serif" }}>
                           Live Gift Preview
                         </span>

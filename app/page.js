@@ -3,6 +3,7 @@ import TemplatesCatalog from '@/components/TemplatesCatalog';
 import EmotionFinder from '@/components/EmotionFinder';
 import PreviewDemoButton from '@/components/PreviewDemoButton';
 import HomeScrollChoreography from '@/components/HomeScrollChoreography';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 import { templates } from '@/lib/templates';
 import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '@/lib/seo';
 
@@ -83,7 +84,9 @@ export default function Home() {
                 <div className="lc-gift-card-topline"><span>A little something for you</span><span aria-hidden="true">✦</span></div>
                 <div className="lc-gift-art" style={{ background: featuredTemplate.gradient }}>
                   <span className="lc-gift-art-orbit" aria-hidden="true" />
-                  <span className="lc-gift-emoji" aria-hidden="true">{featuredTemplate.emoji}</span>
+                  <span className="lc-gift-emoji" aria-hidden="true">
+                    <TemplateClayIcon templateId={featuredTemplate.id} size={74} />
+                  </span>
                   <span className="lc-gift-art-caption">made with love</span>
                 </div>
                 <div className="lc-gift-card-copy">
@@ -105,43 +108,6 @@ export default function Home() {
           )}
         </section>
 
-        <section className="lc-occasion-section" aria-labelledby="occasion-title">
-          <div className="lc-section-heading lc-section-heading-row">
-            <div>
-              <p className="lc-eyebrow">Start with the moment</p>
-              <h2 id="occasion-title">What would you like to celebrate?</h2>
-            </div>
-            <Link href="/templates" data-analytics-event="view_gift_templates" className="lc-text-link">Explore all gifts <span aria-hidden="true">→</span></Link>
-          </div>
-          <nav
-            className="lc-occasion-list"
-            aria-label="Browse gifts by occasion"
-            style={{
-              touchAction: 'pan-y',
-              scrollSnapType: 'x mandatory',
-              WebkitOverflowScrolling: 'touch',
-            }}
-          >
-            {categories.map((category) => (
-              <Link
-                key={category}
-                href={`/templates?occasion=${encodeURIComponent(category)}`}
-                className="lc-occasion-chip"
-                style={{ scrollSnapAlign: 'start' }}
-              >
-                <span aria-hidden="true">{category === 'Romance' ? '♡' : category === 'Celebration' ? '✹' : category === 'Heartfelt' ? '✉' : '✦'}</span>
-                {category}
-              </Link>
-            ))}
-            <Link
-              href="/templates"
-              className="lc-occasion-chip lc-occasion-chip-all"
-              style={{ scrollSnapAlign: 'start' }}
-            >
-              All experiences <span aria-hidden="true">→</span>
-            </Link>
-          </nav>
-        </section>
 
         <section className="lc-catalog-section" id="gift-collection" aria-labelledby="gift-collection-title">
           <div className="lc-section-heading lc-section-heading-row">

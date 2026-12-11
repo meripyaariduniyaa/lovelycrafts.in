@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { templates } from '@/lib/templates';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 const shuffleArray = (array) => {
   const arr = [...array];
@@ -25,7 +26,7 @@ export function HeroPills() {
       <div className="hero-pills">
         {displayTemplates.slice(0, 8).map((t) => (
           <Link key={t.id} href={`/create?template=${t.id}`} className="hero-pill-item">
-            <span>{t.icon}</span>
+            <TemplateClayIcon templateId={t.id} size={18} />
             <span>{t.title}</span>
           </Link>
         ))}
@@ -47,7 +48,9 @@ export function BentoGrid() {
         <Link key={t.id} href={`/create?template=${t.id}`} className="bento-card">
           <div>
             <div className="bento-card-header">
-              <span className="bento-emoji">{t.icon}</span>
+              <span className="bento-emoji">
+                <TemplateClayIcon templateId={t.id} size={32} />
+              </span>
               <h3 className="bento-card-title">{t.title}</h3>
             </div>
             <p className="bento-card-desc">{t.description}</p>

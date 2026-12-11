@@ -5,6 +5,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '@/lib/seo';
 import PreviewDemoButton from '@/components/PreviewDemoButton';
 import TemplateDetailInteractive from '@/components/TemplateDetailInteractive';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 export async function generateStaticParams() {
   return templates.map((t) => ({
@@ -137,7 +138,9 @@ export default async function TemplateDetailPage({ params }) {
 
         {/* Hero Section */}
         <div className="template-desktop-hero-card" style={{ background: '#fff', borderRadius: '1.5rem', padding: 'clamp(1.5rem, 4vw, 2.5rem)', boxShadow: '0 10px 30px rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.06)' }}>
-          <div style={{ fontSize: 'clamp(2.5rem, 6vw, 3.5rem)', marginBottom: '0.75rem' }}>{template.icon}</div>
+          <div style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>
+            <TemplateClayIcon templateId={template.id} size={58} />
+          </div>
           <h1 style={{ fontSize: 'clamp(1.75rem, 4vw, 2.6rem)', marginBottom: '0.75rem', color: '#111', lineHeight: 1.2 }}>
             {template.title}
           </h1>
@@ -254,8 +257,9 @@ export default async function TemplateDetailPage({ params }) {
               .filter((t) => t.id !== template.id)
               .slice(0, 6)
               .map((other) => (
-                <Link key={other.id} href={`/templates/${other.id}`} className="template-tag" style={{ textDecoration: 'none', fontSize: '0.88rem', padding: '0.45rem 0.9rem', background: '#fff1f2', color: '#a64036', borderRadius: '999px', fontWeight: 600 }}>
-                  {other.icon} {other.title}
+                <Link key={other.id} href={`/templates/${other.id}`} className="template-tag" style={{ textDecoration: 'none', fontSize: '0.88rem', padding: '0.45rem 0.9rem', background: '#fff1f2', color: '#a64036', borderRadius: '999px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <TemplateClayIcon templateId={other.id} size={18} />
+                  <span>{other.title}</span>
                 </Link>
               ))}
             <Link href="/templates" className="template-tag" style={{ textDecoration: 'none', fontSize: '0.88rem', padding: '0.45rem 0.9rem', background: '#f3f4f6', color: '#43332b', borderRadius: '999px', fontWeight: 600 }}>

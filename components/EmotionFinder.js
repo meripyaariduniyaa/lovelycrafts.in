@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { springs } from '@/lib/motion';
 import { templates } from '@/lib/templates';
 import { triggerHaptic } from '@/lib/haptics';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 const MOODS = [
   {
@@ -201,7 +202,7 @@ export default function EmotionFinder() {
               >
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '2rem' }}>{template.icon}</span>
+                    <TemplateClayIcon templateId={template.id} size={38} />
                     <span
                       style={{
                         fontSize: '0.7rem',

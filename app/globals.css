@@ -3572,13 +3572,13 @@ a {
 .template-sort { display: flex; align-items: center; gap: 0.5rem; color: #635d56; font-size: 0.75rem; font-weight: 700; }
 .template-sort select { min-height: 42px; max-width: 190px; padding: 0.55rem 2rem 0.55rem 0.75rem; border: 1px solid #d9c9b9; border-radius: 3px 3px 3px 14px; background: #fffdf9; color: #43332b; font: 600 0.78rem var(--font-bold); }
 .template-results-count { margin: -0.55rem 0 1rem; color: #766b61; font-size: 0.72rem; }
-.templates-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.template-card--catalog { border: 1px solid #e5d9cb; border-radius: 4px 4px 4px 22px; background: #fffdf9; box-shadow: 0 6px 18px rgba(47, 34, 21, 0.055); }
+.templates-grid { grid-template-columns: repeat(auto-fit, minmax(238px, 1fr)); gap: 0.9rem; }
+.template-card--catalog { border: 1px solid #e5d9cb; border-radius: 18px; background: #fffdf9; box-shadow: 0 6px 18px rgba(47, 34, 21, 0.055); }
 .template-card--catalog:hover { border-color: #c59b91; box-shadow: 0 14px 28px rgba(47, 34, 21, 0.12); transform: translateY(-4px); }
-.template-card-art { min-height: 165px; }
-.template-card-art::after { width: 190px; height: 190px; border-color: rgba(255,255,255,.45); }
+.template-card-art { min-height: 102px; }
+.template-card-art::after { width: 150px; height: 150px; border-color: rgba(255,255,255,.45); }
 .template-card-badge { color: #4a3530; }
-.template-card--catalog h2 { font-family: var(--font-display); font-size: 1.3rem; }
+.template-card--catalog h2 { font-family: var(--font-display); font-size: 1.08rem; }
 .template-card-category { color: #8d303a; }
 .template-feature-list { color: #635d56; }
 .template-feature-list li::before { color: #a83d46; }
@@ -3672,7 +3672,7 @@ a {
   .template-sort { justify-content: space-between; }
   .template-sort select { max-width: none; flex: 1; }
   .templates-grid { grid-template-columns: 1fr; }
-  .template-card-art { min-height: 150px; }
+  .template-card-art { min-height: 92px; }
   .lc-steps-grid { grid-template-columns: 1fr; }
   .lc-step-card { min-height: auto; padding: 1.2rem; }
   .lc-step-icon { margin-top: 0.8rem; }

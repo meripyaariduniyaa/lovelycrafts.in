@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { springs } from '@/lib/motion';
 import PreviewDemoButton from '@/components/PreviewDemoButton';
 import { triggerHaptic } from '@/lib/haptics';
+import TemplateClayIcon, { ClayActionIcon } from '@/components/TemplateClayIcon';
 
 const ALL_CATEGORY = 'All experiences';
 
@@ -326,9 +327,10 @@ export default function TemplatesCatalog({ templates }) {
                 className="template-card template-card--catalog"
               >
                 <div className="template-card-art" style={{ '--template-accent': template.accentColor }}>
-                  <span className="template-card-art-icon" aria-hidden="true">{template.emoji}</span>
+                  <span className="template-card-art-icon" aria-hidden="true">
+                    <TemplateClayIcon templateId={template.id} size={54} />
+                  </span>
                   <span className="template-card-badge">{activeBadge}</span>
-                  <span className="template-card-art-label">Interactive digital experience</span>
                   <span className="template-card-price-pill" aria-label={`Price ₹${activePrice}`}>
                     <strong>₹{activePrice}</strong>
                     {isAvailable && activeBasePrice > activePrice && <del>₹{activeBasePrice}</del>}
@@ -357,9 +359,10 @@ export default function TemplatesCatalog({ templates }) {
                         templateId={template.id}
                         className="btn-secondary"
                         onTrigger={() => triggerHaptic('light')}
-                        style={{ flex: 1, minHeight: '44px', textAlign: 'center', padding: '0.6rem 0.85rem', fontSize: '0.82rem', borderRadius: '999px', fontWeight: 700, touchAction: 'manipulation' }}
+                        style={{ flex: 1, minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', textAlign: 'center', padding: '0.5rem 0.75rem', fontSize: '0.8rem', borderRadius: '999px', fontWeight: 700, touchAction: 'manipulation' }}
                       >
-                        👁️ Preview
+                        <ClayActionIcon name="preview" size={15} />
+                        <span>Preview</span>
                       </PreviewDemoButton>
                       {isAvailable ? (
                         <Link
@@ -367,9 +370,10 @@ export default function TemplatesCatalog({ templates }) {
                           data-analytics-event="start_gift_creation"
                           className="btn-primary template-create-link"
                           onClick={() => triggerHaptic('light')}
-                          style={{ flex: 1, minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0.6rem 1rem', fontSize: '0.84rem', borderRadius: '999px', fontWeight: 800, touchAction: 'manipulation' }}
+                          style={{ flex: 1, minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', textAlign: 'center', padding: '0.5rem 0.85rem', fontSize: '0.82rem', borderRadius: '999px', fontWeight: 800, touchAction: 'manipulation' }}
                         >
-                          ✨ Personalize
+                          <ClayActionIcon name="sparkle" size={14} />
+                          <span>Personalize</span>
                         </Link>
                       ) : (
                         <span className="template-create-link" aria-disabled="true" style={{ flex: 1, minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0.6rem 1rem', fontSize: '0.84rem', borderRadius: '999px', fontWeight: 700 }}>
@@ -385,7 +389,7 @@ export default function TemplatesCatalog({ templates }) {
         </div>
       ) : (
         <div className="templates-empty-state">
-          <span aria-hidden="true">🔎</span>
+          <ClayActionIcon name="search" size={32} />
           <h2>No experiences found</h2>
           <p>Try another occasion or clear your search.</p>
           <button type="button" className="btn-secondary" onClick={() => { setQuery(''); setActiveCategory(ALL_CATEGORY); }}>
