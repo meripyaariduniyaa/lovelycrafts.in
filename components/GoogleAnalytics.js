@@ -42,13 +42,20 @@ export default function GoogleAnalytics({ measurementId }) {
     if (!window.dataLayer) window.dataLayer = [];
     window.gtag = window.gtag || function gtag() { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
+    const isPrivate = PRIVATE_PATH.test(currentPath.current);
+    const isGiftPage = /^\/p(?:\/|$)/i.test(currentPath.current);
     window.gtag('config', measurementId, {
       send_page_view: false,
-      page_location: `${window.location.origin}/`,
-      page_path: '/',
-      page_title: 'LovelyCrafts',
+      page_location: isGiftPage
+        ? `${window.location.origin}/p/[gift]`
+        : isPrivate
+          ? `${window.location.origin}/`
+          : `${window.location.origin}${currentPath.current}`,
+      page_path: isGiftPage ? '/p/[gift]' : isPrivate ? '/' : currentPath.current,
+      page_title: isPrivate ? 'LovelyCrafts' : document.title,
     });
     initialized.current = true;
+    // Never send automatic page_view on private gift/account routes
     trackPageView(currentPath.current);
   }, [measurementId, trackPageView]);
 

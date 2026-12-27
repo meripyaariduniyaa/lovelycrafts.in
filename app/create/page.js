@@ -2,12 +2,15 @@
 
 import React, { useState, useEffect, Suspense, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { doc, serverTimestamp, setDoc, getDoc, updateDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc, getDoc, updateDoc, Timestamp } from 'firebase/firestore';
 import { nanoid } from 'nanoid';
 import { motion, AnimatePresence } from 'motion/react';
 import { db } from '@/lib/firebase';
 import CloudinaryUpload from '@/components/CloudinaryUpload';
+import VoiceNoteRecorder from '@/components/VoiceNoteRecorder';
 import { templates } from '@/lib/templates';
+import { FEATURE_FLAGS, getTemplateMechanicsMeta } from '@/lib/mechanics-config';
+import { AUDIO_PRESETS } from '@/lib/audioPresets';
 import { springs } from '@/lib/motion';
 import { playSfx, sfx } from '@/lib/sfx';
 import { triggerHaptic } from '@/lib/haptics';
@@ -15,6 +18,15 @@ import LiveStudioPreview from '@/components/create/LiveStudioPreview';
 import InspirationVault from '@/components/create/InspirationVault';
 import CraftingCeremony from '@/components/create/CraftingCeremony';
 import TemplateClayIcon from '@/components/TemplateClayIcon';
+import SeasonalIcon from '@/components/templates/common/SeasonalIcons';
+import { trackGiftEvent } from '@/lib/analytics';
+import {
+  VALENTINE_WEEK_THEMES,
+  getSeasonalTheme,
+  getSuggestedValentineTheme,
+  isBeforeValentineWeek,
+  formatThemeCopy,
+} from '@/lib/seasonal-themes';
 
 /* ─────────────────────────────────────────────────────────
    TEMPLATE CONFIG
@@ -93,6 +105,36 @@ const RELATIONSHIP_OPTIONS = [
   { id: 'male_bestie', label: 'Male Bestie', emoji: '🤝' },
   { id: 'female_bestie', label: 'Female Bestie', emoji: '👯‍♀️' },
 ];
+
+function getSenderTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+function parseDistanceKm(value) {
+  const raw = String(value ?? '').replace(/,/g, '').replace(/[^\d.]/g, '');
+  if (!raw) return null;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? Math.round(num) : null;
+}
+
+function formatDateTimeLocalValue(unlockAt) {
+  if (!unlockAt) return '';
+  let date = null;
+  if (typeof unlockAt?.toDate === 'function') {
+    date = unlockAt.toDate();
+  } else if (unlockAt instanceof Date) {
+    date = unlockAt;
+  } else if (typeof unlockAt === 'string' || typeof unlockAt === 'number') {
+    date = new Date(unlockAt);
+  }
+  if (!date || Number.isNaN(date.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 /* ─────────────────────────────────────────────────────────
    PAGE ENTRY — SUSPENSE WRAPPER
@@ -208,6 +250,14 @@ function CreatePageContent() {
     letter: '',
     images: [],
     passcode: '',
+    // v2 Mechanics & Extras (all optional)
+    themeId: searchParams?.get('theme') || '',
+    voiceNoteUrl: '',
+    voiceNoteDurationSec: null,
+    musicTrack: '',
+    unlockEnabled: false,
+    unlockDateTimeLocal: '',
+    unlockTimezone: '',
   });
 
   const setField = (key, val) => setForm((prev) => ({ ...prev, [key]: val }));
@@ -250,6 +300,12 @@ function CreatePageContent() {
     letter: '',
     images: [],
     passcode: '',
+    voiceNoteUrl: '',
+    voiceNoteDurationSec: null,
+    musicTrack: '',
+    unlockEnabled: false,
+    unlockDateTimeLocal: '',
+    unlockTimezone: '',
   }), []);
 
   // Restore local draft for new creations on template selection/load
@@ -285,7 +341,8 @@ function CreatePageContent() {
       form.recipientName?.trim() ||
       form.senderName?.trim() ||
       form.letter?.trim() ||
-      form.images?.length > 0
+      form.images?.length > 0 ||
+      form.voiceNoteUrl
     );
     if (!hasContent) return;
     const timer = setTimeout(() => {
@@ -344,11 +401,20 @@ function CreatePageContent() {
         whatHappenedType: details.what_happened_type || '',
         originCity: details.origin_city || '',
         destinationCity: details.destination_city || '',
-        distanceKm: details.distance_km || '',
+        distanceKm: note.mechanicConfig?.distanceKm != null
+          ? String(note.mechanicConfig.distanceKm)
+          : (details.distance_km != null ? String(details.distance_km) : ''),
         cassettes: details.cassettes?.length ? details.cassettes : current.cassettes,
         letter: details.letter || note.custom_message || '',
         images: Array.isArray(note.image_urls) ? note.image_urls : [],
         passcode: details.passcode || '',
+        voiceNoteUrl: note.voiceNoteUrl || note.voice_note_url || '',
+        themeId: note.themeId || '',
+        voiceNoteDurationSec: note.voiceNoteDurationSec ?? null,
+        musicTrack: note.musicTrack ?? getTemplateMechanicsMeta(note.template || templateParam || 'proposal').defaultMusicTrack,
+        unlockEnabled: Boolean(note.unlockAt),
+        unlockDateTimeLocal: formatDateTimeLocalValue(note.unlockAt),
+        unlockTimezone: note.unlockTimezone || getSenderTimezone(),
       }));
       setScreen('wizard');
     }).catch(() => { if (active) setError('Unable to load this gift for editing.'); });
@@ -358,7 +424,25 @@ function CreatePageContent() {
   // ── SELECT TEMPLATE ──
   const handleSelectTemplate = (id) => {
     playSfx('sparkle');
+    const meta = getTemplateMechanicsMeta(id);
     setSelectedId(id);
+    const nextThemeId =
+      id === 'valentine-week'
+        ? getSuggestedValentineTheme()
+        : id === 'new-year'
+          ? 'new-year'
+          : '';
+    if (nextThemeId) {
+      trackGiftEvent('theme_selected', { templateId: id, themeId: nextThemeId });
+    }
+    setForm((prev) => ({
+      ...prev,
+      themeId: nextThemeId,
+      musicTrack: meta.defaultMusicTrack,
+      ...(FEATURE_FLAGS.countdownEnabledTemplates.includes(id)
+        ? {}
+        : { unlockEnabled: false, unlockDateTimeLocal: '', unlockTimezone: '' }),
+    }));
     setStepIndex(0);
     setMaxStepReached(0);
     setError('');
@@ -478,11 +562,12 @@ function CreatePageContent() {
           letter: form.letter.trim(),
         };
       } else if (selectedId === 'i-miss-you') {
+        const distanceKmValue = parseDistanceKm(form.distanceKm);
         customDetails = {
           sender_name: form.senderName.trim(),
           origin_city: form.originCity.trim(),
           destination_city: form.destinationCity.trim(),
-          distance_km: form.distanceKm.trim() || '7,192 km',
+          ...(distanceKmValue !== null ? { distance_km: distanceKmValue } : {}),
           cassettes: form.cassettes.map((c) => ({
             id: c.id,
             title: c.title,
@@ -500,13 +585,55 @@ function CreatePageContent() {
         if (customDetails[k] === '' || customDetails[k] === null) delete customDetails[k];
       });
 
+      const templateMeta = getTemplateMechanicsMeta(selectedId);
+      const selectedMusicTrack = form.musicTrack || templateMeta.defaultMusicTrack || null;
+
+      const voiceNoteUrl = form.voiceNoteUrl ? String(form.voiceNoteUrl).trim() : null;
+      const voiceNoteDurationSec = voiceNoteUrl && Number.isFinite(Number(form.voiceNoteDurationSec)) && Number(form.voiceNoteDurationSec) > 0
+        ? Math.round(Number(form.voiceNoteDurationSec))
+        : null;
+
+      // Countdown lock: only Birthday & Anniversary, and only if strictly in the future
+      const countdownAllowed = FEATURE_FLAGS.countdownEnabledTemplates.includes(selectedId);
+      const senderTz = form.unlockTimezone || getSenderTimezone();
+      let unlockAt = null;
+      let unlockTimezone = null;
+      if (countdownAllowed && form.unlockEnabled && form.unlockDateTimeLocal) {
+        const parsedUnlock = new Date(form.unlockDateTimeLocal);
+        if (!Number.isNaN(parsedUnlock.getTime()) && parsedUnlock.getTime() > Date.now()) {
+          unlockAt = Timestamp.fromDate(parsedUnlock);
+          unlockTimezone = senderTz || null;
+        }
+      }
+
+      const distanceKmValue = selectedId === 'i-miss-you' ? parseDistanceKm(form.distanceKm) : null;
+      const mechanicConfig = {
+        showSenderName: true,
+        ...(distanceKmValue !== null ? { distanceKm: distanceKmValue } : {}),
+      };
+
+      const resolvedThemeId =
+        selectedId === 'valentine-week'
+          ? (form.themeId || getSuggestedValentineTheme())
+          : selectedId === 'new-year'
+            ? 'new-year'
+            : null;
+
       const noteUpdate = {
         recipient_name: form.recipientName.trim(),
         custom_message: form.letter.trim(),
         image_urls: Array.isArray(form.images) ? form.images.filter((img) => typeof img === 'string') : [],
         custom_details: Object.keys(customDetails).length > 0 ? customDetails : null,
         template: selectedId,
-        voice_note_url: null,
+        themeId: resolvedThemeId,
+        voice_note_url: voiceNoteUrl,
+        voiceNoteUrl,
+        voiceNoteDurationSec,
+        musicTrack: selectedMusicTrack,
+        unlockAt,
+        unlockTimezone,
+        mechanicConfig,
+        mechanicsVersion: 2,
         updated_at: serverTimestamp(),
       };
       if (editingNoteId) {
@@ -823,6 +950,14 @@ function CreatePageContent() {
                           accent={activeTemplate.accentColor}
                           setError={setError}
                         />
+                        {stepIndex === totalSteps - 1 && (
+                          <SenderExtrasPanel
+                            templateId={activeTemplate.id}
+                            form={form}
+                            setField={setField}
+                            accent={activeTemplate.accentColor}
+                          />
+                        )}
                       </motion.div>
                     </AnimatePresence>
 
@@ -1636,6 +1771,58 @@ function StepPersonDetails({ templateId, form, setField, accent }) {
         subtitle="These names will appear throughout your customized experience."
       />
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {templateId === 'valentine-week' && (
+          <div>
+            <FieldLabel>Choose Day Theme (flat ₹99)</FieldLabel>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px', marginTop: '6px' }}>
+              {VALENTINE_WEEK_THEMES.map((theme) => {
+                const activeThemeId = form.themeId || getSuggestedValentineTheme();
+                const isSelected = activeThemeId === theme.id;
+                const earlyLabel = isBeforeValentineWeek() ? 'Send early' : theme.dateLabel;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => {
+                      setField('themeId', theme.id);
+                      trackGiftEvent('theme_selected', { templateId: 'valentine-week', themeId: theme.id });
+                      if (!form.letter.trim()) {
+                        setField(
+                          'letter',
+                          formatThemeCopy(theme.defaultMessages[0], {
+                            receiverName: form.recipientName || 'you',
+                            senderName: form.senderName || '',
+                          })
+                        );
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      minHeight: '56px',
+                      padding: '10px 12px',
+                      borderRadius: '14px',
+                      border: `1.5px solid ${isSelected ? theme.palette.primary : '#e2e8f0'}`,
+                      background: isSelected ? theme.palette.bg : '#ffffff',
+                      color: '#0f172a',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <SeasonalIcon name={theme.icon} size={26} color={theme.palette.primary} accent={theme.palette.accent} />
+                    <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <strong style={{ fontSize: '0.82rem', lineHeight: 1.2 }}>{theme.dayName}</strong>
+                      <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                        {theme.dateLabel}{isBeforeValentineWeek() ? ` · ${earlyLabel}` : ''}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div>
           <FieldLabel>Their Name *</FieldLabel>
           <TextInput
@@ -2348,13 +2535,16 @@ function StepDistanceRadar({ form, setField, accent }) {
           />
         </div>
         <div>
-          <FieldLabel>Approximate Distance (Optional)</FieldLabel>
+          <FieldLabel>Approximate Distance in km (Optional)</FieldLabel>
           <TextInput
             value={form.distanceKm}
             onChange={(val) => setField('distanceKm', val)}
-            placeholder="e.g. 7,192 km"
+            placeholder="e.g. 1420"
             inputMode="numeric"
           />
+          <p style={{ fontSize: '0.76rem', color: '#64748b', margin: '6px 0 0', lineHeight: 1.4 }}>
+            Leave blank if you prefer a poetic message without a distance number.
+          </p>
         </div>
       </div>
     </div>
@@ -2431,6 +2621,43 @@ function StepLetter({ templateId, form, setField, accent }) {
       />
 
       <div style={{ position: 'relative' }}>
+        {(templateId === 'valentine-week' || templateId === 'new-year') && (() => {
+          const activeTheme = getSeasonalTheme(form.themeId || getSuggestedValentineTheme(), templateId);
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
+              <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569' }}>
+                Quick-pick a message (editable)
+              </span>
+              {activeTheme.defaultMessages.map((tplMsg, idx) => {
+                const filled = formatThemeCopy(tplMsg, {
+                  receiverName: form.recipientName || 'you',
+                  senderName: form.senderName || '',
+                });
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setField('letter', filled)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '10px 12px',
+                      minHeight: '44px',
+                      borderRadius: '12px',
+                      border: `1px solid ${activeTheme.palette.border}`,
+                      background: form.letter === filled ? activeTheme.palette.bg : '#ffffff',
+                      color: '#0f172a',
+                      fontSize: '0.82rem',
+                      lineHeight: 1.4,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {filled}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
         <TextArea
           value={form.letter}
           onChange={(v) => setField('letter', v)}
@@ -2450,6 +2677,319 @@ function StepLetter({ templateId, form, setField, accent }) {
           setField('letter', prompt);
         }}
       />
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────
+   OPTIONAL SENDER EXTRAS (Music, Voice Note, Countdown Lock)
+   Shown on the final step of every template — all optional & 1-tap skip
+───────────────────────────────────────────────────────── */
+function SenderExtrasPanel({ templateId, form, setField, accent }) {
+  const meta = getTemplateMechanicsMeta(templateId);
+  const countdownAllowed = FEATURE_FLAGS.countdownEnabledTemplates.includes(templateId);
+  const voiceEnabled = Boolean(FEATURE_FLAGS.voiceNoteEnabled);
+  const [showVoiceRecorder, setShowVoiceRecorder] = useState(Boolean(form.voiceNoteUrl));
+
+  const senderTz = useMemo(() => form.unlockTimezone || getSenderTimezone(), [form.unlockTimezone]);
+
+  useEffect(() => {
+    if (countdownAllowed && form.unlockEnabled && !form.unlockTimezone) {
+      setField('unlockTimezone', getSenderTimezone());
+    }
+  }, [countdownAllowed, form.unlockEnabled, form.unlockTimezone, setField]);
+
+  const musicOptions = useMemo(() => {
+    const ids = [...(meta.musicChoices || []), 'none'];
+    return ids.map((id) => {
+      const preset = AUDIO_PRESETS.find((p) => p.id === id);
+      return {
+        id,
+        name: preset?.name || (id === 'none' ? 'No Music' : id),
+        icon: preset?.icon || (id === 'none' ? '🔇' : '🎵'),
+      };
+    });
+  }, [meta.musicChoices]);
+
+  const selectedMusic = form.musicTrack || meta.defaultMusicTrack;
+
+  const isUnlockInPast = useMemo(() => {
+    if (!form.unlockEnabled || !form.unlockDateTimeLocal) return false;
+    const parsed = new Date(form.unlockDateTimeLocal);
+    return !Number.isNaN(parsed.getTime()) && parsed.getTime() <= Date.now();
+  }, [form.unlockEnabled, form.unlockDateTimeLocal]);
+
+  const handleVoiceRecorded = (result) => {
+    if (result && typeof result === 'object') {
+      setField('voiceNoteUrl', result.url || '');
+      setField(
+        'voiceNoteDurationSec',
+        Number.isFinite(Number(result.durationSec)) ? Math.round(Number(result.durationSec)) : null
+      );
+    } else if (typeof result === 'string') {
+      setField('voiceNoteUrl', result);
+      setField('voiceNoteDurationSec', null);
+    }
+  };
+
+  const handleVoiceRemoved = () => {
+    setField('voiceNoteUrl', '');
+    setField('voiceNoteDurationSec', null);
+  };
+
+  return (
+    <div
+      style={{
+        marginTop: '24px',
+        paddingTop: '20px',
+        borderTop: '1px dashed #cbd5e1',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        fontFamily: "'Inter', sans-serif",
+      }}
+    >
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#0f172a' }}>
+            Personal Touches
+          </h3>
+          <span
+            style={{
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              color: '#0f766e',
+              background: '#ccfbf1',
+              border: '1px solid #99f6e4',
+              padding: '2px 8px',
+              borderRadius: '999px',
+            }}
+          >
+            Optional · Included in ₹99
+          </span>
+        </div>
+        <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+          Add a song, your voice, or a special unlock time — or skip straight to crafting.
+        </p>
+      </div>
+
+      {/* 1. Background Music Choice */}
+      <div
+        style={{
+          padding: '14px',
+          borderRadius: '16px',
+          background: '#f8fafc',
+          border: '1.5px solid #e2e8f0',
+        }}
+      >
+        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '10px' }}>
+          🎵 Background Music
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+          {musicOptions.map((opt) => {
+            const isSelected = selectedMusic === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  playSfx('pop');
+                  setField('musicTrack', opt.id);
+                }}
+                style={{
+                  minHeight: '44px',
+                  padding: '8px 12px',
+                  borderRadius: '12px',
+                  border: isSelected ? `2px solid ${accent}` : '1.5px solid #cbd5e1',
+                  background: isSelected ? `${accent}14` : '#ffffff',
+                  color: isSelected ? '#0f172a' : '#334155',
+                  fontSize: '0.8rem',
+                  fontWeight: isSelected ? 700 : 500,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  textAlign: 'left',
+                  fontFamily: "'Inter', sans-serif",
+                }}
+              >
+                <span style={{ fontSize: '1rem', flexShrink: 0 }}>{opt.icon}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {opt.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. Optional Voice Note (Included in ₹99, 1-tap skip) */}
+      {voiceEnabled && (
+        <div
+          style={{
+            padding: '14px',
+            borderRadius: '16px',
+            background: '#faf5ff',
+            border: '1.5px solid #e9d5ff',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#581c87' }}>
+                🎙️ Voice Note
+              </span>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  color: '#6b21a8',
+                  background: '#f3e8ff',
+                  border: '1px solid #d8b4fe',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                }}
+              >
+                Included free
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (showVoiceRecorder && !form.voiceNoteUrl) {
+                  setShowVoiceRecorder(false);
+                } else {
+                  setShowVoiceRecorder((prev) => !prev);
+                }
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '6px 14px',
+                borderRadius: '999px',
+                border: '1px solid #d8b4fe',
+                background: '#ffffff',
+                color: '#7e22ce',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                fontFamily: "'Inter', sans-serif",
+              }}
+            >
+              {form.voiceNoteUrl
+                ? (showVoiceRecorder ? 'Hide' : 'Manage')
+                : (showVoiceRecorder ? 'Skip' : 'Add voice note')}
+            </button>
+          </div>
+          {!showVoiceRecorder && !form.voiceNoteUrl && (
+            <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: '#6b21a8' }}>
+              Optional 30s voice message. Tap &ldquo;Add voice note&rdquo; or skip it — your gift works great either way.
+            </p>
+          )}
+          {showVoiceRecorder && (
+            <VoiceNoteRecorder
+              existingUrl={form.voiceNoteUrl || ''}
+              existingDurationSec={form.voiceNoteDurationSec}
+              giftId={editingNoteId || 'draft'}
+              onVoiceRecorded={handleVoiceRecorded}
+              onVoiceRemoved={handleVoiceRemoved}
+              onSkip={() => {
+                if (!form.voiceNoteUrl) setShowVoiceRecorder(false);
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {/* 3. Countdown Lock — Birthday & Anniversary ONLY */}
+      {countdownAllowed && (
+        <div
+          style={{
+            padding: '14px',
+            borderRadius: '16px',
+            background: '#fffbeb',
+            border: '1.5px solid #fde68a',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#78350f' }}>
+                ⏳ Open at a special time
+              </div>
+              <div style={{ fontSize: '0.76rem', color: '#92400e', marginTop: '2px' }}>
+                Lock the gift with a live countdown until the exact moment.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !form.unlockEnabled;
+                setField('unlockEnabled', next);
+                if (next) {
+                  setField('unlockTimezone', getSenderTimezone());
+                } else {
+                  setField('unlockDateTimeLocal', '');
+                }
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '6px 14px',
+                borderRadius: '999px',
+                border: form.unlockEnabled ? '1.5px solid #b45309' : '1px solid #fcd34d',
+                background: form.unlockEnabled ? '#f59e0b' : '#ffffff',
+                color: form.unlockEnabled ? '#ffffff' : '#92400e',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                fontFamily: "'Inter', sans-serif",
+              }}
+            >
+              {form.unlockEnabled ? 'Skip lock' : 'Set unlock time'}
+            </button>
+          </div>
+
+          {form.unlockEnabled && (
+            <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <input
+                type="datetime-local"
+                aria-label="Unlock date and time"
+                value={form.unlockDateTimeLocal || ''}
+                onChange={(e) => setField('unlockDateTimeLocal', e.target.value)}
+                style={{
+                  width: '100%',
+                  minHeight: '44px',
+                  padding: '10px 12px',
+                  borderRadius: '12px',
+                  border: '1.5px solid #fcd34d',
+                  background: '#ffffff',
+                  color: '#451a03',
+                  fontSize: '16px',
+                  boxSizing: 'border-box',
+                  fontFamily: "'Inter', sans-serif",
+                }}
+              />
+              <p style={{ margin: 0, fontSize: '0.76rem', color: '#92400e' }}>
+                Time is in your timezone ({senderTz}).
+              </p>
+              {isUnlockInPast && (
+                <p
+                  role="alert"
+                  style={{
+                    margin: 0,
+                    padding: '8px 10px',
+                    borderRadius: '10px',
+                    background: '#fef3c7',
+                    border: '1px solid #f59e0b',
+                    color: '#92400e',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  ⚠️ That time is in the past — this gift will open immediately (unlocked).
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

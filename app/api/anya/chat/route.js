@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { templates } from '@/lib/templates';
 import { getTemplatePricing } from '@/lib/pricing';
 import { CONTACT_EMAIL } from '@/lib/seo';
+import { fallbackReply } from '@/lib/anya-assistant';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,17 +31,6 @@ function isRateLimited(ip) {
   return current.count > MAX_REQUESTS_PER_WINDOW;
 }
 
-function fallbackReply(text) {
-  const normalized = text.toLowerCase();
-  if (/link|order|payment|paid|पैसे|लिंक|पेमेंट|ऑर्डर/.test(normalized)) {
-    return `I can help with general guidance, but I can’t look up orders or private gifts here. Check your inbox and spam folder for the gift link. If it still hasn’t arrived or a payment looks wrong, please contact us at ${CONTACT_EMAIL} or visit /contact with your Order ID.`;
-  }
-  if (/price|cost|कितना|कीमत|दाम/.test(normalized)) {
-    return 'LovelyCrafts has five ready-to-personalize experiences. Prices can vary, so I’ll show the latest catalog prices below. Tell me the occasion and I can narrow them down.';
-  }
-  return 'I can help you find a gift, compare the current templates and prices, or point you to support. Tell me who the gift is for and what you’re celebrating. You can also browse the full collection at /templates.';
-}
-
 function recommendationIds(text) {
   const value = text.toLowerCase();
   const ids = [];
@@ -56,17 +46,17 @@ function recommendationIds(text) {
   return [...new Set(ids)].slice(0, 3);
 }
 
-function parseAssistantResponse(content, lastUserText) {
+function parseAssistantResponse(content, lastUserText, contactEmail) {
   const raw = String(content || '').trim();
   const unfenced = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   try {
     const parsed = JSON.parse(unfenced);
     return {
-      reply: String(parsed.reply || '').trim() || fallbackReply(lastUserText),
+      reply: String(parsed.reply || '').trim() || fallbackReply(lastUserText, contactEmail),
       templateIds: Array.isArray(parsed.templateIds) ? parsed.templateIds : recommendationIds(lastUserText),
     };
   } catch {
-    return { reply: raw || fallbackReply(lastUserText), templateIds: recommendationIds(lastUserText) };
+    return { reply: raw || fallbackReply(lastUserText, contactEmail), templateIds: recommendationIds(lastUserText) };
   }
 }
 
@@ -129,10 +119,10 @@ export async function POST(request) {
 
   const systemMessage = {
     role: 'system',
-    content: `You are Anya, LovelyCrafts' warm, helpful gift assistant. Reply in the language and style of the visitor: English, Hindi, or Hinglish. Keep replies friendly, concise (under 100 words), and grounded ONLY in these facts. If a fact is not listed, say you are unsure and offer the contact page. Never invent prices, discounts, features, custom-template capabilities, availability, order status, delivery status, or account data. You cannot inspect private gifts or orders. For missing gift links or payment issues, ask the visitor to check inbox/spam and contact ${CONTACT_EMAIL} or visit /contact with their Order ID. Prices below are current INR one-time prices. The FAQ says recipients open private gift links in a browser without installing an app; templates can be personalized with details and photos; the public experience is intended to be shareable by link. Published refund terms allow refunds for confirmed technical delivery failure or duplicate transactions reported within 48 hours, subject to the policy at /refund. Do not claim a WhatsApp support phone is available.\n\nCURRENT ACTIVE CATALOG: ${JSON.stringify(activeTemplates)}\n\nReturn ONLY valid JSON with exactly these keys: {"reply":"your visitor-facing response","templateIds":["valid template id",...]}. Include zero to three relevant IDs from the current active catalog when useful. Never include URLs, prices, or HTML in templateIds.`,
+    content: `You are Anya, LovelyCrafts' thoughtful gift guide. Help people choose a personal digital gift for someone they care about, or find the right support when something goes wrong. Be warm, natural, and concise (under 100 words); do not assume the visitor's relationship or overdo familiarity. Reply in the language and style of the visitor: English, Hindi, or Hinglish. If the occasion or recipient is unclear, ask one simple question. Otherwise, recommend only experiences that fit what they shared and explain briefly why. Ground every answer ONLY in the facts below. If a fact is not listed, say you are unsure and offer the contact page.\n\nThe active catalog below includes the current INR one-time prices and the features each experience supports. Use those exact prices when asked; never invent discounts, features, custom-template capabilities, or availability. Templates can be personalized with details and photos, and recipients open private gift links in a browser without installing an app. Never claim you can access private gifts, orders, payment status, or delivery status. For a missing gift link or payment issue, ask the visitor to check inbox and spam, then contact ${CONTACT_EMAIL} or visit /contact with their Order ID. Published refund terms allow refunds for confirmed technical delivery failure or duplicate transactions reported within 48 hours, subject to the policy at /refund. Do not claim a WhatsApp support phone is available.\n\nCURRENT ACTIVE CATALOG: ${JSON.stringify(activeTemplates)}\n\nReturn ONLY valid JSON with exactly these keys: {"reply":"your visitor-facing response","templateIds":["valid template id",...]}. Include zero to three relevant IDs from the current active catalog when useful. Never include URLs, prices, or HTML in templateIds.`,
   };
 
-  let assistantResult = { reply: fallbackReply(lastUserText), templateIds: recommendationIds(lastUserText) };
+  let assistantResult = { reply: fallbackReply(lastUserText, CONTACT_EMAIL), templateIds: recommendationIds(lastUserText) };
   if (process.env.HUGGINGFACE_API_KEY) {
     try {
       const response = await fetch('https://router.huggingface.co/v1/chat/completions', {
@@ -153,7 +143,7 @@ export async function POST(request) {
       });
       if (!response.ok) throw new Error(`Hugging Face chat returned ${response.status}`);
       const result = await response.json();
-      assistantResult = parseAssistantResponse(result?.choices?.[0]?.message?.content, lastUserText);
+      assistantResult = parseAssistantResponse(result?.choices?.[0]?.message?.content, lastUserText, CONTACT_EMAIL);
     } catch (error) {
       console.error('[Anya] AI response unavailable; using guided fallback.', error?.message || error);
     }

@@ -46,6 +46,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alternates: enInAlternates('/templates'),
     },
     {
+      url: `${SITE_URL}/valentines-week`,
+      lastModified: SITE_CONTENT_UPDATED,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+      alternates: enInAlternates('/valentines-week'),
+    },
+    {
       url: `${SITE_URL}/tools`,
       lastModified: SITE_CONTENT_UPDATED,
       changeFrequency: 'weekly',

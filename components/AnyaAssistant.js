@@ -5,19 +5,20 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'motion/react';
 import { springs } from '@/lib/motion';
 import LiveTemplatePreviewModal from '@/components/LiveTemplatePreviewModal';
+import TemplateClayIcon from '@/components/TemplateClayIcon';
 
 const INITIAL_MESSAGE = {
   role: 'assistant',
-  content: "Hi, I’m Anya — your LovelyCrafts gift helper. Tell me who you’re celebrating and I’ll help you find a gift. I can chat in English, Hindi, or Hinglish.",
+  content: 'What are you celebrating, and who is the gift for? I can help you choose an experience, compare current prices, or find help with a gift link. Hindi and Hinglish are welcome, too.',
   recommendations: [],
 };
 
 const QUICK_PROMPTS = [
-  { label: '🎂 Birthday gift', message: 'Help me choose a birthday gift.' },
-  { label: '💞 For my partner', message: 'I want a romantic gift for my partner.' },
-  { label: '💰 What are the prices?', message: 'What are the current gift prices?' },
-  { label: '✨ Custom template', message: 'Can you help me find a personalized experience?' },
-  { label: '🔗 My gift link is missing', message: 'I paid but my gift link has not arrived.' },
+  { label: 'Birthday gift', message: 'Help me choose a birthday gift.' },
+  { label: 'For my partner', message: 'I want a romantic gift for my partner.' },
+  { label: 'Compare prices', message: 'What are the current gift prices?' },
+  { label: 'Add photos and a note', message: 'How can I personalise a gift with photos and a note?' },
+  { label: 'A gift link is missing', message: 'I paid but my gift link has not arrived.' },
 ];
 
 function AnyaAvatar({ small = false }) {
@@ -129,7 +130,7 @@ export default function AnyaAssistant() {
                 <AnyaAvatar />
                 <div className="anya-header-copy">
                   <div className="anya-title">Anya <span>from LovelyCrafts</span></div>
-                  <div className="anya-status"><i /> Your gift helper · replies instantly</div>
+                  <div className="anya-status"><i /> Gift help in English, Hindi, and Hinglish</div>
                 </div>
                 <button className="anya-close" type="button" onClick={() => setIsOpen(false)} aria-label="Close Anya chat">×</button>
               </header>
@@ -144,7 +145,10 @@ export default function AnyaAssistant() {
                         <div className="anya-recommendations" aria-label="Gift recommendations">
                           {message.recommendations.map((item) => (
                             <article className="anya-gift-card" key={item.id}>
-                              <div className="anya-gift-art" aria-hidden="true"><span>{item.emoji}</span><small>{item.category}</small></div>
+                              <div className="anya-gift-art" aria-hidden="true">
+                                <TemplateClayIcon templateId={item.id} size={56} />
+                                <small>{item.category}</small>
+                              </div>
                               <div className="anya-gift-copy">
                                 <h3>{item.title}</h3>
                                 <strong>₹{item.price}</strong>
@@ -176,20 +180,22 @@ export default function AnyaAssistant() {
 
               <div className="anya-composer-wrap">
                 <form className="anya-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(input); }}>
-                  <label className="anya-sr-only" htmlFor="anya-message-input">Ask Anya anything</label>
+                  <label className="anya-sr-only" htmlFor="anya-message-input">Message Anya</label>
                   <input
                     id="anya-message-input"
                     ref={inputRef}
                     value={input}
                     maxLength={800}
                     onChange={(event) => setInput(event.target.value)}
-                    placeholder="Ask Anya anything…"
+                    placeholder="Tell Anya what you’re celebrating"
                     disabled={isSending}
                   />
-                  <button type="submit" aria-label="Send message" disabled={!input.trim() || isSending}>↑</button>
+                  <button type="submit" aria-label="Send message" disabled={!input.trim() || isSending}>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15V5m0 0L6 9m4-4 4 4" /></svg>
+                  </button>
                 </form>
-                <p className="anya-disclosure">Chat text is sent to our AI provider to answer you. Please don’t share private gift or payment details.</p>
-                <div className="anya-footer">Made with <span>♥</span> by LovelyCrafts · <Link href="/contact" onClick={() => setIsOpen(false)}>Contact support</Link></div>
+                <p className="anya-disclosure">Your message goes to our AI provider. Please don’t share private gift or payment details.</p>
+                <div className="anya-footer">Need a person? <Link href="/contact" onClick={() => setIsOpen(false)}>Contact support</Link></div>
               </div>
             </motion.section>
           )}
@@ -204,89 +210,197 @@ export default function AnyaAssistant() {
           aria-controls="anya-chat-panel"
           aria-haspopup="dialog"
           onClick={() => setIsOpen((open) => !open)}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.92 }}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
           transition={springs.snappy}
         >
-          {isOpen ? '×' : <><AnyaAvatar small /><span className="anya-launcher-label">Ask Anya</span><span className="anya-launcher-sparkle">✦</span></>}
+          {isOpen ? '×' : <><AnyaAvatar small /><span className="anya-launcher-label">Ask Anya</span></>}
         </motion.button>
       </div>
 
       {previewTemplateId && <LiveTemplatePreviewModal templateId={previewTemplateId} onClose={() => setPreviewTemplateId(null)} />}
 
-      <style jsx>{`
-        .anya-widget-root { --anya-ink:#40332c; --anya-muted:#796c63; --anya-border:#eadbcd; --anya-paper:#fffaf4; --anya-clay:#f1e5d9; --anya-rose:#bd7779; position:fixed; z-index:1200; right:24px; bottom:24px; font-family:Inter,system-ui,sans-serif; color:var(--anya-ink); }
-        .anya-panel { width:min(390px,calc(100vw - 32px)); height:min(640px,calc(100dvh - 120px)); min-height:420px; display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(226,207,189,.9); border-radius:28px; background:var(--anya-paper); box-shadow:0 22px 70px rgba(66,45,32,.2),0 3px 12px rgba(66,45,32,.08); }
-        .anya-header { display:flex; align-items:center; gap:12px; padding:14px 15px; background:linear-gradient(110deg,#f9eee8,#fbf1dc); border-bottom:1px solid var(--anya-border); flex:none; }
-        .anya-avatar { width:54px; height:54px; position:relative; display:inline-flex; align-items:center; justify-content:center; flex:none; border:3px solid white; border-radius:50%; background:#f7e5d9; box-shadow:0 4px 10px rgba(77,52,38,.12); }
-        .anya-avatar svg { width:100%; height:100%; }
-        .anya-avatar i { position:absolute; width:11px; height:11px; right:0; bottom:0; border:2px solid white; border-radius:50%; background:#58a879; }
-        .anya-avatar-small { width:30px; height:30px; border-width:2px; box-shadow:none; }
-        .anya-avatar-small i { width:8px; height:8px; border-width:1px; }
-        .anya-header-copy { min-width:0; flex:1; }
-        .anya-title { font:600 1.18rem/1.2 Georgia,serif; color:#44352e; }
-        .anya-title span { color:var(--anya-rose); font:italic 0.88rem/1.2 Georgia,serif; margin-left:4px; }
-        .anya-status { display:flex; align-items:center; gap:6px; margin-top:4px; color:var(--anya-muted); font-size:.77rem; }
-        .anya-status i { width:7px; height:7px; border-radius:50%; background:#54a77b; box-shadow:0 0 0 3px rgba(84,167,123,.14); }
-        .anya-close { width:38px; height:38px; flex:none; border:1px solid var(--anya-border); border-radius:50%; background:#fffaf4; color:var(--anya-ink); font-size:1.6rem; line-height:1; cursor:pointer; }
-        .anya-messages { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:16px 13px; background:linear-gradient(180deg,#fffdf9,#fff9f2); }
-        .anya-message-row { display:flex; align-items:flex-end; gap:8px; margin:0 0 13px; }
-        .anya-user-row { justify-content:flex-end; }
-        .anya-bubble { max-width:88%; padding:11px 13px; border:1px solid #eee0d3; border-radius:17px 17px 17px 5px; background:#fff; box-shadow:0 3px 10px rgba(71,48,32,.04); }
-        .anya-bubble p { margin:0; color:#4c4039; font-size:.91rem; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
-        .anya-user-bubble { max-width:88%; border-color:#3a3030; border-radius:17px 17px 5px 17px; background:#302a2a; box-shadow:0 4px 12px rgba(54,44,42,.12); }
-        .anya-user-bubble p { color:#fffaf4; }
-        .anya-quick-prompts { display:flex; flex-wrap:wrap; gap:7px; padding-left:36px; margin:4px 0 14px; }
-        .anya-quick-prompts button { padding:8px 11px; border:1px solid #ead9c9; border-radius:999px; background:linear-gradient(145deg,#fffdf9,#f5eadf); color:#59483d; font:600 .77rem/1.2 Inter,system-ui,sans-serif; cursor:pointer; box-shadow:3px 3px 8px rgba(88,61,40,.07); }
-        .anya-quick-prompts button:hover { background:#f4e4d7; }
-        .anya-quick-prompts button:disabled { opacity:.55; cursor:wait; }
-        .anya-typing { display:flex; align-items:center; gap:8px; color:var(--anya-muted); font-size:.78rem; }
-        .anya-dots { display:inline-block; animation:anya-dots 1s steps(3,end) infinite; }
-        @keyframes anya-dots { 0%,20% { opacity:.25; } 70%,100% { opacity:1; } }
-        .anya-error { margin:8px 0 0 38px; color:#8c3f3c; font-size:.75rem; }
-        .anya-recommendations { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-top:11px; }
-        .anya-gift-card { min-width:0; overflow:hidden; border:1px solid #e8d8c9; border-radius:15px; background:#fffdf9; box-shadow:4px 5px 12px rgba(81,58,43,.08); }
-        .anya-gift-art { height:72px; display:flex; align-items:center; justify-content:center; gap:8px; background:radial-gradient(circle at 50% 15%,#fff8eb,#f0dfd0); color:#79554a; }
-        .anya-gift-art span { font-size:2rem; filter:drop-shadow(0 3px 4px rgba(67,46,32,.12)); }
-        .anya-gift-art small { padding:4px 7px; border:1px solid rgba(157,109,91,.18); border-radius:99px; background:rgba(255,255,255,.7); font-size:.63rem; }
-        .anya-gift-copy { padding:9px; }
-        .anya-gift-copy h3 { min-height:2.2em; margin:0 0 5px; color:#44352e; font:600 .82rem/1.3 Georgia,serif; }
-        .anya-gift-copy strong { color:#44352e; font-size:.87rem; }
-        .anya-gift-actions { display:flex; gap:6px; margin-top:8px; }
-        .anya-gift-actions button,.anya-gift-actions a { display:flex; flex:1; justify-content:center; align-items:center; min-height:34px; padding:4px 7px; border:1px solid #e5d6c8; border-radius:999px; background:#f8f0e7; color:#59473c; font:700 .72rem/1 Inter,system-ui,sans-serif; text-decoration:none; cursor:pointer; }
-        .anya-gift-actions a { border-color:#3a3030; background:#302a2a; color:#fffaf4; }
-        .anya-composer-wrap { flex:none; padding:10px 13px 9px; border-top:1px solid #eadbcd; background:linear-gradient(180deg,#fffaf4,#fffdf9); }
-        .anya-composer { display:flex; align-items:center; gap:8px; min-height:46px; padding:4px 5px 4px 14px; border:1px solid #e4d2c3; border-radius:999px; background:#fff; box-shadow:inset 2px 2px 5px rgba(90,65,46,.04),0 2px 8px rgba(90,65,46,.03); }
-        .anya-composer:focus-within { border-color:#c88980; box-shadow:0 0 0 3px rgba(200,137,128,.16); }
-        .anya-composer input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:#44352e; font:400 .9rem/1.3 Inter,system-ui,sans-serif; }
-        .anya-composer input::placeholder { color:#9b8e84; }
-        .anya-composer button { width:36px; height:36px; border:0; border-radius:50%; background:#352d2d; color:white; font-size:1.2rem; cursor:pointer; }
-        .anya-composer button:disabled { background:#c9c3be; cursor:not-allowed; }
-        .anya-disclosure { margin:6px 4px 3px; color:#887a70; font-size:.65rem; line-height:1.35; text-align:center; }
-        .anya-footer { color:#89796f; font: .7rem/1.35 Georgia,serif; text-align:center; }
-        .anya-footer span { color:#c87e7b; }
-        .anya-footer a { color:#75554b; text-decoration:underline; text-underline-offset:2px; }
-        .anya-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-        .anya-widget-root button:focus-visible,.anya-widget-root a:focus-visible,.anya-widget-root input:focus-visible { outline:3px solid #ac6b60; outline-offset:3px; }
-        .anya-launcher { min-width:66px; min-height:66px; display:flex; align-items:center; justify-content:center; gap:8px; margin:14px 0 0 auto; padding:8px 12px; border:3px solid #fffaf4; border-radius:999px; background:#302a2a; color:white; font-size:1.7rem; line-height:1; cursor:pointer; box-shadow:0 8px 24px rgba(51,39,32,.25); transition:box-shadow .2s ease; }
-        .anya-launcher:hover { box-shadow:0 11px 28px rgba(51,39,32,.3); }
-        .anya-launcher .anya-avatar { width:42px; height:42px; }
-        .anya-launcher-label { color:#fffaf4; font:700 .86rem/1 Inter,system-ui,sans-serif; }
-        .anya-launcher-sparkle { color:#e7bf83; font-size:.85rem; }
-        .anya-launcher-open { width:58px; min-width:58px; min-height:58px; height:58px; margin-top:12px; padding:0; font-size:2rem; }
-        @media (max-width:600px) {
-          .anya-widget-root { right:12px; bottom:calc(82px + env(safe-area-inset-bottom)); }
-          .anya-panel { width:calc(100vw - 24px); height:min(620px,calc(100dvh - 160px)); min-height:390px; border-radius:23px; }
-          .anya-header { padding:11px 12px; }
-          .anya-avatar { width:46px; height:46px; }
-          .anya-messages { padding:13px 10px; }
-          .anya-quick-prompts { padding-left:0; }
-          .anya-launcher { min-width:60px; min-height:60px; }
+      <style jsx global>{`
+        .anya-widget-root {
+          --anya-ink: #342c28;
+          --anya-secondary: #62564f;
+          --anya-muted: #756b64;
+          --anya-border: #e8dfd5;
+          --anya-paper: #fffdf9;
+          position: fixed;
+          z-index: 1200;
+          right: 24px;
+          bottom: 24px;
+          color: var(--anya-ink);
+          font-family: Inter, system-ui, sans-serif;
+        }
+        .anya-panel {
+          width: min(392px, calc(100vw - 32px));
+          height: min(640px, calc(100dvh - 120px));
+          min-height: min(420px, calc(100dvh - 120px));
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          border: 1px solid var(--anya-border);
+          border-radius: 20px;
+          background: var(--anya-paper);
+          box-shadow: 0 8px 24px rgba(47, 34, 21, .12);
+        }
+        .anya-header {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 16px;
+          border-bottom: 1px solid var(--anya-border);
+          background: #f7f4ee;
+          flex: none;
+        }
+        .anya-avatar {
+          width: 48px;
+          height: 48px;
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex: none;
+          overflow: hidden;
+          border: 2px solid #fff;
+          border-radius: 50%;
+          background: #f1e5d9;
+        }
+        .anya-avatar svg { width: 100%; height: 100%; }
+        .anya-avatar i {
+          position: absolute;
+          right: 0;
+          bottom: 0;
+          width: 10px;
+          height: 10px;
+          border: 2px solid #fff;
+          border-radius: 50%;
+          background: #43815f;
+        }
+        .anya-avatar-small { width: 30px; height: 30px; border-width: 1px; }
+        .anya-avatar-small i { width: 8px; height: 8px; border-width: 1px; }
+        .anya-header-copy { min-width: 0; flex: 1; }
+        .anya-title { color: var(--anya-ink); font: 600 18px/24px Georgia, serif; }
+        .anya-title span { margin-left: 4px; color: var(--anya-secondary); font: 400 13px/20px Inter, system-ui, sans-serif; }
+        .anya-status { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--anya-secondary); font-size: 12px; line-height: 16px; }
+        .anya-status i { width: 7px; height: 7px; border-radius: 50%; background: #43815f; }
+        .anya-close {
+          width: 36px;
+          height: 36px;
+          flex: none;
+          border: 1px solid var(--anya-border);
+          border-radius: 9px;
+          background: #fffdf9;
+          color: var(--anya-ink);
+          font: 400 24px/1 Inter, system-ui, sans-serif;
+          cursor: pointer;
+        }
+        .anya-messages { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; background: var(--anya-paper); }
+        .anya-message-row { display: flex; align-items: flex-end; gap: 8px; margin: 0 0 12px; }
+        .anya-user-row { justify-content: flex-end; }
+        .anya-bubble {
+          max-width: 88%;
+          padding: 12px;
+          border: 1px solid var(--anya-border);
+          border-radius: 14px 14px 14px 4px;
+          background: #fff;
+        }
+        .anya-bubble p { margin: 0; color: var(--anya-ink); font-size: 14px; line-height: 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .anya-user-bubble { max-width: 88%; border-color: #8d303a; border-radius: 14px 14px 4px 14px; background: #8d303a; }
+        .anya-user-bubble p { color: #fff; }
+        .anya-quick-prompts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-left: 38px; margin: 4px 0 16px; }
+        .anya-quick-prompts button {
+          min-height: 40px;
+          padding: 8px 10px;
+          border: 1px solid var(--anya-border);
+          border-radius: 9px;
+          background: #fff;
+          color: var(--anya-secondary);
+          font: 500 12px/16px Inter, system-ui, sans-serif;
+          text-align: left;
+          cursor: pointer;
+          transition: background-color .16s ease, border-color .16s ease;
+        }
+        .anya-quick-prompts button:last-child { grid-column: 1 / -1; }
+        .anya-quick-prompts button:hover { border-color: #c7b6a8; background: #f7f4ee; }
+        .anya-quick-prompts button:disabled { opacity: .55; cursor: wait; }
+        .anya-typing { display: flex; align-items: center; gap: 8px; color: var(--anya-muted); font-size: 12px; }
+        .anya-dots { display: inline-block; animation: anya-dots 1s steps(3, end) infinite; }
+        @keyframes anya-dots { 0%, 20% { opacity: .25; } 70%, 100% { opacity: 1; } }
+        .anya-error { margin: 8px 0 0 38px; color: #8c3f3c; font-size: 12px; }
+        .anya-recommendations { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; }
+        .anya-gift-card { min-width: 0; overflow: hidden; border: 1px solid var(--anya-border); border-radius: 12px; background: #fff; }
+        .anya-gift-art { height: 80px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #f7f4ee; color: var(--anya-secondary); }
+        .anya-gift-art small { font-size: 11px; line-height: 16px; }
+        .anya-gift-copy { padding: 12px; }
+        .anya-gift-copy h3 { min-height: 40px; margin: 0 0 4px; color: var(--anya-ink); font: 500 13px/20px Inter, system-ui, sans-serif; }
+        .anya-gift-copy strong { color: var(--anya-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+        .anya-gift-actions { display: flex; gap: 8px; margin-top: 12px; }
+        .anya-gift-actions button, .anya-gift-actions a {
+          display: flex;
+          flex: 1;
+          justify-content: center;
+          align-items: center;
+          min-height: 36px;
+          padding: 8px;
+          border: 1px solid var(--anya-border);
+          border-radius: 8px;
+          background: #f7f4ee;
+          color: var(--anya-ink);
+          font: 500 12px/16px Inter, system-ui, sans-serif;
+          text-decoration: none;
+          cursor: pointer;
+          transition: background-color .16s ease, border-color .16s ease;
+        }
+        .anya-gift-actions button:hover { border-color: #c7b6a8; background: #efe9df; }
+        .anya-gift-actions a { border-color: #8d303a; background: #8d303a; color: #fff; }
+        .anya-gift-actions a:hover { border-color: #74252e; background: #74252e; }
+        .anya-composer-wrap { flex: none; padding: 12px 16px 12px; border-top: 1px solid var(--anya-border); background: #fffdf9; }
+        .anya-composer { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 5px 4px 12px; border: 1px solid #d9cec3; border-radius: 10px; background: #fff; }
+        .anya-composer:focus-within { border-color: #8d303a; box-shadow: 0 0 0 3px rgba(141, 48, 58, .14); }
+        .anya-composer input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--anya-ink); font: 400 14px/20px Inter, system-ui, sans-serif; }
+        .anya-composer input::placeholder { color: var(--anya-muted); }
+        .anya-composer button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: #8d303a; color: #fff; cursor: pointer; }
+        .anya-composer button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .anya-composer button:disabled { background: #c9c3be; cursor: not-allowed; }
+        .anya-disclosure { margin: 8px 0 4px; color: var(--anya-muted); font-size: 11px; line-height: 16px; text-align: left; }
+        .anya-footer { color: var(--anya-secondary); font-size: 12px; line-height: 16px; }
+        .anya-footer a { color: #74252e; text-decoration: underline; text-underline-offset: 2px; }
+        .anya-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+        .anya-widget-root button:focus-visible, .anya-widget-root a:focus-visible, .anya-widget-root input:focus-visible { outline: 3px solid #8d303a; outline-offset: 2px; }
+        .anya-launcher {
+          min-height: 56px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          margin: 12px 0 0 auto;
+          padding: 6px 12px;
+          border: 1px solid #74252e;
+          border-radius: 12px;
+          background: #8d303a;
+          color: #fff;
+          cursor: pointer;
+          box-shadow: 0 4px 12px rgba(47, 34, 21, .16);
+        }
+        .anya-launcher:hover { background: #74252e; }
+        .anya-launcher .anya-avatar { width: 40px; height: 40px; }
+        .anya-launcher-label { color: #fff; font: 500 14px/20px Inter, system-ui, sans-serif; }
+        .anya-launcher-open { width: 44px; min-width: 44px; min-height: 44px; height: 44px; margin-top: 12px; padding: 0; border-radius: 10px; font-size: 24px; }
+        @media (max-width: 600px) {
+          .anya-widget-root { right: 12px; bottom: calc(82px + env(safe-area-inset-bottom)); }
+          .anya-panel { width: calc(100vw - 24px); height: min(620px, calc(100dvh - 160px)); min-height: min(390px, calc(100dvh - 160px)); border-radius: 18px; }
+          .anya-header { padding: 12px; }
+          .anya-messages { padding: 12px; }
+          .anya-quick-prompts { padding-left: 0; }
+          .anya-composer-wrap { padding: 12px; }
+          .anya-launcher { min-height: 52px; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .anya-panel { animation:none; }
-          .anya-dots { animation:none; }
-          .anya-launcher { transition:none; }
+          .anya-dots { animation: none; }
+          .anya-quick-prompts button, .anya-gift-actions button, .anya-gift-actions a { transition: none; }
         }
       `}</style>
     </>

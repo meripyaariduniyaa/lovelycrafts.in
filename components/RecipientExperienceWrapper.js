@@ -1,23 +1,36 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import TemplateRenderer from '@/components/templates/TemplateRenderer';
-import PasscodeLock from '@/components/PasscodeLock';
 import WaxSealEnvelope from '@/components/WaxSealEnvelope';
 import VoiceNotePlayer from '@/components/VoiceNotePlayer';
+import ExperienceProgress from '@/components/templates/common/ExperienceProgress';
+import FinalGiftScreen from '@/components/templates/common/FinalGiftScreen';
+import CountdownLockScreen from '@/components/templates/common/CountdownLockScreen';
+import {
+  BackgroundMusicProvider,
+  useBackgroundMusic,
+} from '@/components/templates/common/BackgroundMusic';
+import { normalizeGiftNote } from '@/lib/mechanics-config';
+import { trackGiftEvent } from '@/lib/analytics';
 
-export default function RecipientExperienceWrapper({ note }) {
+function RecipientExperienceInner({ normalized, templateId }) {
   const reduceMotion = useReducedMotion();
-  const customDetails = note.custom_details || {};
+  const bgMusic = useBackgroundMusic();
+  const customDetails = normalized.custom_details || {};
   const hasPasscode = Boolean(customDetails.passcode || customDetails.secret_question);
-  
+
   const [isUnlocked, setIsUnlocked] = useState(!hasPasscode);
   const [isEnvelopeOpened, setIsEnvelopeOpened] = useState(false);
   const [isAtEnd, setIsAtEnd] = useState(false);
 
-  const targetSlug = note?.slug || note?.custom_slug || note?.id || '';
-  const reactUrl = targetSlug ? `/p/${encodeURIComponent(targetSlug)}/react` : `/p/${encodeURIComponent(note?.id || '')}/react`;
+  const targetSlug = normalized?.slug || normalized?.custom_slug || normalized?.id || '';
+  const reactUrl = targetSlug ? `/p/${encodeURIComponent(targetSlug)}/react` : `/p/${encodeURIComponent(normalized?.id || '')}/react`;
+  const firstPhotoUrl = Array.isArray(normalized.image_urls) && normalized.image_urls.length > 0
+    ? (typeof normalized.image_urls[0] === 'string' ? normalized.image_urls[0] : normalized.image_urls[0]?.url || null)
+    : null;
 
   const handleGoToReact = useCallback(() => {
     if (reactUrl) {
@@ -27,55 +40,70 @@ export default function RecipientExperienceWrapper({ note }) {
 
   // Track view event once per session
   useEffect(() => {
-    if (!note?.id) return;
-    const viewKey = `viewed_note_${note.id}`;
+    if (!normalized?.id) return;
+    const viewKey = `viewed_note_${normalized.id}`;
     if (!sessionStorage.getItem(viewKey)) {
       sessionStorage.setItem(viewKey, '1');
       fetch('/api/reactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ noteId: note.id, action: 'view' }),
+        body: JSON.stringify({ noteId: normalized.id, action: 'view' }),
       }).catch((e) => console.warn('Could not record view', e));
     }
-  }, [note?.id]);
+  }, [normalized?.id]);
+
+  const handleEnvelopeOpen = useCallback(() => {
+    bgMusic?.start?.();
+    setIsEnvelopeOpened(true);
+    trackGiftEvent('gift_open', {
+      template: templateId,
+      templateId,
+      ...(normalized.themeId ? { themeId: normalized.themeId } : {}),
+      mechanicsVersion: normalized.mechanicsVersion,
+      hasVoice: normalized.hasVoice,
+      hasCountdown: normalized.hasCountdown,
+    });
+  }, [bgMusic, templateId, normalized.themeId, normalized.mechanicsVersion, normalized.hasVoice, normalized.hasCountdown]);
 
   const handleReachEnd = useCallback((ended) => {
     setIsAtEnd(Boolean(ended));
   }, []);
 
-  // Keep the sealed envelope visible while the optional passcode prompt is shown.
+  // Keep the sealed envelope / gift box visible while the optional passcode prompt is shown.
   if (!isEnvelopeOpened) {
     return (
       <WaxSealEnvelope
-        recipientName={note.recipient_name}
+        template={templateId}
+        recipientName={normalized.recipient_name}
         senderName={customDetails.sender_name}
+        showSenderName={normalized.mechanicConfig.showSenderName}
+        preloadImageUrl={firstPhotoUrl}
         isLocked={!isUnlocked}
         passcode={customDetails.passcode}
         secretQuestion={customDetails.secret_question}
         onUnlocked={() => setIsUnlocked(true)}
-        onOpen={() => setIsEnvelopeOpened(true)}
+        onOpen={handleEnvelopeOpen}
       />
     );
   }
 
-  // Full experience unlocked
   return (
     <div className="recipient-experience-container">
+      <ExperienceProgress
+        template={templateId}
+        currentStep={isAtEnd ? 5 : 2}
+        totalSteps={5}
+      />
 
-      {/* Voice Note Player Pill if recorded */}
-      {note?.voice_note_url && (
-        <VoiceNotePlayer audioUrl={note.voice_note_url} recipientName={note.recipient_name} />
-      )}
-
-      {/* Main Experience Template */}
+      {/* Main Experience Template — mobile-first centered column */}
       <motion.div
         className="recipient-template-entry"
         initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: reduceMotion ? 0 : 0.72, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: reduceMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }}
       >
         <TemplateRenderer
-          note={note}
+          note={normalized}
           isPreview={false}
           onReachEnd={handleReachEnd}
           onGoToReact={handleGoToReact}
@@ -83,99 +111,83 @@ export default function RecipientExperienceWrapper({ note }) {
         />
       </motion.div>
 
-      {/* Recipient Interactive Reaction & Wrap Up The Moment — ONLY after last scene */}
+      {/* §3.8 + §3.9 Final Screen — ONLY after last scene */}
       <AnimatePresence>
         {isAtEnd && (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 30 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="experience-completion-section"
-          >
-            {/* Wrap up the moment primary spotlight card */}
-            <div className="lc-clay-completion-card" style={{
-              background: 'linear-gradient(145deg, #ffffff 0%, #fff1f5 100%)',
-              border: '2px solid #fecdd3',
-              borderRadius: '28px',
-              padding: '2rem 1.5rem',
-              textAlign: 'center',
-              width: '100%',
-              boxShadow: '0 16px 40px rgba(244, 63, 94, 0.15)',
-              position: 'relative',
-              overflow: 'hidden',
-            }}>
-              <div style={{ fontSize: '2.8rem', marginBottom: '0.5rem' }}>✨ 💌 💖</div>
-              <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#be185d', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '0.35rem' }}>
-                A Moment to Remember
-              </div>
-              <h2 style={{ fontSize: '1.4rem', fontWeight: 900, color: '#0f172a', margin: '0 0 0.5rem', lineHeight: 1.25 }}>
-                Share Your Experience &amp; Thoughts
-              </h2>
-              <p style={{ color: '#64748b', fontSize: '0.88rem', margin: '0 auto 1.5rem', maxWidth: '380px', lineHeight: 1.55 }}>
-                {note.custom_details?.sender_name 
-                  ? `Let ${note.custom_details.sender_name} know how this made you feel. Your reaction will appear on their dashboard!`
-                  : 'Send your emotional reaction and thoughts back so the creator can see how much this meant to you!'}
-              </p>
-
-              {/* Primary Glowing Action */}
-              <a
-                href={reactUrl}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleGoToReact();
-                }}
-                className="wrap-moment-glow-btn"
-                id="wrap-up-moment-btn"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                  padding: '16px 28px',
-                  borderRadius: '50px',
-                  background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
-                  color: '#ffffff',
-                  fontSize: '1.02rem',
-                  fontWeight: 800,
-                  textDecoration: 'none',
-                  boxShadow: '0 8px 30px rgba(244, 63, 94, 0.4)',
-                  marginBottom: '1rem',
-                  transition: 'all 0.25s ease',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>💌</span>
-                <span>Wrap Up The Moment • Share Your Experience</span>
-                <span>➔</span>
-              </a>
-
-            </div>
-          </motion.div>
+          <div className="experience-completion-section">
+            <FinalGiftScreen
+              template={templateId}
+              themeId={normalized.themeId || null}
+              recipientName={normalized.recipient_name}
+              senderName={customDetails.sender_name}
+              showSenderName={normalized.mechanicConfig.showSenderName}
+              photoUrl={firstPhotoUrl}
+              reactUrl={reactUrl}
+              onGoToReact={handleGoToReact}
+              voicePlayerSlot={
+                normalized.voiceNoteUrl ? (
+                  <VoiceNotePlayer
+                    audioUrl={normalized.voiceNoteUrl}
+                    senderName={normalized.mechanicConfig.showSenderName ? customDetails.sender_name : ''}
+                    template={templateId}
+                    durationSec={normalized.voiceNoteDurationSec}
+                  />
+                ) : null
+              }
+            />
+          </div>
         )}
       </AnimatePresence>
 
       <style jsx>{`
         .recipient-experience-container {
           position: relative;
-          min-height: 100vh;
+          min-height: 100dvh;
           width: 100%;
+          max-width: 100vw;
+          overflow-x: hidden;
         }
 
         .experience-completion-section {
           width: 100%;
-          max-width: 680px;
+          max-width: 430px;
           margin: 0 auto;
-          padding: 1.5rem 1rem 4rem;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 1.5rem;
           z-index: 20;
           position: relative;
         }
-
       `}</style>
     </div>
+  );
+}
+
+export default function RecipientExperienceWrapper({ note }) {
+  const router = useRouter();
+  const normalized = useMemo(() => normalizeGiftNote(note), [note]);
+  const templateId = normalized.template || 'proposal';
+
+  const handleCountdownUnlocked = useCallback(() => {
+    router.refresh();
+  }, [router]);
+
+  // Server-enforced countdown lock: show only themed countdown screen with zero content.
+  if (note?.isLocked === true) {
+    return (
+      <CountdownLockScreen
+        note={note}
+        onUnlocked={handleCountdownUnlocked}
+      />
+    );
+  }
+
+  return (
+    <BackgroundMusicProvider
+      template={templateId}
+      musicTrack={normalized.musicTrack}
+    >
+      <RecipientExperienceInner
+        normalized={normalized}
+        templateId={templateId}
+      />
+    </BackgroundMusicProvider>
   );
 }

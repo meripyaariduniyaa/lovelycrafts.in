@@ -1,158 +1,152 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { playSfx } from '@/lib/sfx';
 import { triggerHaptic } from '@/lib/haptics';
 import { springs } from '@/lib/motion';
-import PolaroidStack from '../common/PolaroidStack';
+import { trackGiftEvent } from '@/lib/analytics';
+import { getTemplateMechanicsMeta } from '@/lib/mechanics-config';
 import { BUBU_MEMES, BubuSticker, ReactionMemeStrip } from '../common/MemeStickers';
 import ExperienceAudioToggle from '../common/ExperienceAudioToggle';
 import GifMomentOverlay from '../common/GifMomentOverlay';
-import EmojiReactionBurst from '../common/EmojiReactionBurst';
 import ConfettiOverlay from '../common/ConfettiOverlay';
+import ScratchReveal from '../common/ScratchReveal';
+import TypewriterLetter from '../common/TypewriterLetter';
 
+const NO_PLEADING_LABELS = [
+  'No',
+  'Are you sure?',
+  'Really? 🥺',
+  'Think again',
+  'Last chance',
+];
+const MAX_NO_TAPS = 6;
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReduced(mq.matches);
+    const handler = (e) => setReduced(e.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', handler);
+      return () => mq.removeEventListener('change', handler);
+    }
+    mq.addListener?.(handler);
+    return () => mq.removeListener?.(handler);
+  }, []);
+  return reduced;
+}
 
 /* ─────────────────────────────────────────────────────────
    APOLOGY EXPERIENCE ("I'm Sorry")
-   4-Scene Full Emotion Journey:
-   1. Wax Seal Envelope & Handwritten Typewriter Letter
-   2. "Will You Forgive Me?" — Runaway impossible NO button
-   3. Sacred Memory Gallery / Promise Polaroids
-   4. "Thank You For Forgiving Me 🥺" Warm Glow & Heart Shower
+   Scenes:
+   1. YES-grows game ("Will you forgive me?")
+   2. ScratchReveal (forgiveness line text reveal)
+   3. TypewriterLetter -> complete -> onReachEnd(true)
+   4. Thank you for forgiving me
 ───────────────────────────────────────────────────────── */
 export default function ApologyExperience({ note, isPreview = false, onReachEnd, onGoToReact, reactUrl }) {
   const [scene, setScene] = useState(1);
+  const reducedMotion = usePrefersReducedMotion();
+  const meta = getTemplateMechanicsMeta('emotional-apology');
 
   const targetSlug = note?.slug || note?.custom_slug || note?.id || '';
   const resolvedReactUrl = reactUrl || (targetSlug ? `/p/${encodeURIComponent(targetSlug)}/react` : '');
 
-  const handleFinalEnd = () => {
+  const handleFinalEnd = useCallback(() => {
+    onReachEnd?.(true, () => setScene(1));
     if (onGoToReact) {
       onGoToReact();
       return;
     }
     if (resolvedReactUrl && !isPreview) {
       window.location.href = resolvedReactUrl;
-      return;
     }
-    onReachEnd?.(true, () => setScene(1));
-  };
-
+  }, [isPreview, onGoToReact, onReachEnd, resolvedReactUrl]);
 
   const recipientName = note?.recipient_name || 'My Love';
-  const senderName = note?.custom_details?.sender_name || '';
+  const senderName = note?.custom_details?.sender_name || note?.sender_name || '';
   const whatHappenedType = note?.custom_details?.what_happened_type || '';
-  const letter = note?.custom_details?.letter || note?.custom_message || "I know I messed up, and saying sorry doesn't automatically erase the hurt. But I want you to know how deeply I regret my mistakes. You mean everything to me, and I want to make things right.";
-  const photos = note?.image_urls || [];
-
-  // Notify recipient wrapper when reaching the final scene
-  useEffect(() => {
-    if (scene === 4) {
-      onReachEnd?.(true, () => setScene(1));
-    }
-  }, [scene, onReachEnd]);
-
-
+  const letter =
+    note?.custom_details?.letter ||
+    note?.custom_message ||
+    "I know I messed up, and saying sorry doesn't automatically erase the hurt. But I want you to know how deeply I regret my mistakes. You mean everything to me, and I want to make things right.";
+  const forgivenessLine =
+    note?.custom_details?.forgiveness_line ||
+    `I am truly sorry, ${recipientName}. Thank you for your patience and your kind heart. 💚`;
 
   const goNext = () => setScene((s) => s + 1);
 
   return (
     <div
       style={{
-        background: '#f8f3eb',
-        minHeight: '100vh',
+        background: meta.bgGradient || '#f0fdfa',
+        minHeight: isPreview ? '100%' : '100vh',
+        height: isPreview ? '100%' : 'auto',
         fontFamily: "'Inter', sans-serif",
-        overflow: 'hidden',
+        overflowX: 'hidden',
         position: 'relative',
-        color: '#f1f5f9',
+        color: meta.ink,
       }}
     >
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Dancing+Script:wght@600;700&family=Caveat:wght@500;600;700&display=swap');
-        @keyframes softRain {
-          0% { transform: translateY(-30px); opacity: 0; }
-          20% { opacity: 0.4; }
-          90% { opacity: 0.4; }
-          100% { transform: translateY(105vh); opacity: 0; }
-        }
-        @keyframes floatHeart {
-          0%, 100% { transform: translateY(0) rotate(-4deg); opacity: 0.7; }
-          50% { transform: translateY(-14px) rotate(4deg); opacity: 1; }
-        }
-        @keyframes pulseGlow {
-          0%, 100% { box-shadow: 0 0 20px rgba(45, 212, 191, 0.25), 0 0 40px rgba(45, 212, 191, 0.1); }
-          50% { box-shadow: 0 0 35px rgba(45, 212, 191, 0.45), 0 0 65px rgba(45, 212, 191, 0.25); }
-        }
-        @keyframes typewriterCursor {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0; }
-        }
       `}</style>
 
-      {/* Ambient background particles (gentle glowing droplets/starlight) */}
-      <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 1, overflow: 'hidden' }}>
-        {Array.from({ length: 22 }).map((_, i) => (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              left: `${(i * 19 + 7) % 100}%`,
-              top: '-20px',
-              width: `${(i % 3) + 1.5}px`,
-              height: `${12 + (i % 4) * 8}px`,
-              background: 'linear-gradient(to bottom, transparent, rgba(94, 234, 212, 0.35))',
-              borderRadius: '999px',
-              animation: `softRain ${3 + (i % 4) * 0.8}s linear ${(i * 0.35).toFixed(2)}s infinite`,
-            }}
-          />
-        ))}
-      </div>
+      <ExperienceAudioToggle accentColor="#0f766e" />
 
-      {/* Floating Audio Toggle */}
-      <ExperienceAudioToggle accentColor="#2dd4bf" />
-
-      {/* Scene Flow Container */}
-      <div style={{ position: 'relative', zIndex: 2, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '430px',
+          margin: '0 auto',
+          minHeight: isPreview ? '100%' : '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         <AnimatePresence mode="wait">
           {scene === 1 && (
-            <SceneEnvelopeLetter
+            <SceneForgivenessYesGrows
               key="s1"
               recipientName={recipientName}
               senderName={senderName}
               whatHappenedType={whatHappenedType}
-              letter={letter}
-              onNext={goNext}
-            />
-          )}
-
-          {scene === 2 && (
-            <SceneForgiveness
-              key="s2"
-              recipientName={recipientName}
-              senderName={senderName}
+              reducedMotion={reducedMotion}
               onYes={goNext}
             />
           )}
-
-          {scene === 3 && (
-            <SceneMemories
-              key="s3"
-              photos={photos}
+          {scene === 2 && (
+            <SceneScratchForgiveness
+              key="s2"
               recipientName={recipientName}
-              senderName={senderName}
+              forgivenessLine={forgivenessLine}
               onNext={goNext}
             />
           )}
-
+          {scene === 3 && (
+            <SceneApologyLetter
+              key="s3"
+              recipientName={recipientName}
+              senderName={senderName}
+              whatHappenedType={whatHappenedType}
+              letter={letter}
+              onCompleteLetter={() => onReachEnd?.(true, () => setScene(1))}
+              onNext={goNext}
+            />
+          )}
           {scene === 4 && (
             <SceneThankYou
               key="s4"
               recipientName={recipientName}
               senderName={senderName}
+              reducedMotion={reducedMotion}
               onGoToReact={handleFinalEnd}
               onReplay={() => setScene(1)}
-              reactUrl={resolvedReactUrl}
+              hasReactAction={Boolean(onGoToReact || (resolvedReactUrl && !isPreview))}
             />
           )}
         </AnimatePresence>
@@ -162,20 +156,17 @@ export default function ApologyExperience({ note, isPreview = false, onReachEnd,
 }
 
 /* ─────────────────────────────────────────────────────────
-   SCENE 1: WAX SEAL ENVELOPE & HANDWRITTEN APOLOGY LETTER
+   SCENE 1: YES-GROWS GAME ("Will you forgive me?")
+   - YES grows each tap
+   - NO shrinks and cycles pleading labels
+   - After 6 attempts NO becomes YES (never traps receiver)
 ───────────────────────────────────────────────────────── */
-function SceneEnvelopeLetter({ recipientName, senderName, whatHappenedType, letter, onNext }) {
-  const [isOpened, setIsOpened] = useState(false);
-  const [displayedText, setDisplayedText] = useState('');
-  const [isTypingComplete, setIsTypingComplete] = useState(false);
-  const [burstKey, setBurstKey] = useState(0);
+function SceneForgivenessYesGrows({ recipientName, senderName, whatHappenedType, reducedMotion, onYes }) {
+  const [noTaps, setNoTaps] = useState(0);
+  const [showForgiveMoment, setShowForgiveMoment] = useState(false);
+  const trackedRef = useRef(false);
 
-  const handleOpenEnvelope = () => {
-    setIsOpened(true);
-    setBurstKey((k) => k + 1);
-    playSfx('waxSeal');
-    triggerHaptic('medium');
-  };
+  const noBecameYes = noTaps >= MAX_NO_TAPS;
 
   const whatHappenedLabels = {
     hurtful: 'I said something hurtful 😔',
@@ -183,415 +174,80 @@ function SceneEnvelopeLetter({ recipientName, senderName, whatHappenedType, lett
     not_there: "I wasn't there when you needed me 🥺",
     other: 'Something I deeply regret ✍️',
   };
-
   const reasonLabel = whatHappenedLabels[whatHappenedType] || '';
 
-  // Typewriter effect when envelope opens
-  useEffect(() => {
-    if (!isOpened) return;
-    setDisplayedText('');
-    setIsTypingComplete(false);
+  const reactiveMemes = [
+    { src: BUBU_MEMES.sorrySad, caption: "I'm really sorry…" },
+    { src: BUBU_MEMES.pleadingEyes, caption: 'Notice me please 🥺' },
+    { src: BUBU_MEMES.cryTears, caption: 'My heart hurts too 😭' },
+    { src: BUBU_MEMES.phoneCry, caption: 'I truly regret it 💔' },
+    { src: BUBU_MEMES.sorryBow, caption: 'Deepest apologies 🙏' },
+  ];
+  const activeMeme = reactiveMemes[Math.min(noTaps, reactiveMemes.length - 1)];
 
-    let currentIndex = 0;
-    const speed = letter.length > 300 ? 18 : 28;
-    const timer = setInterval(() => {
-      if (currentIndex < letter.length) {
-        setDisplayedText(letter.slice(0, currentIndex + 1));
-        currentIndex++;
-      } else {
-        clearInterval(timer);
-        setIsTypingComplete(true);
-        playSfx('chime');
-      }
-    }, speed);
+  const resolveForgiven = useCallback(() => {
+    if (!trackedRef.current) {
+      trackedRef.current = true;
+      trackGiftEvent('game_complete', { template: 'emotional-apology', game: 'yes_grows' });
+    }
+    try {
+      playSfx('fanfare');
+      triggerHaptic('success');
+    } catch {}
+    if (reducedMotion) {
+      onYes();
+      return;
+    }
+    setShowForgiveMoment(true);
+  }, [onYes, reducedMotion]);
 
-    return () => clearInterval(timer);
-  }, [isOpened, letter]);
+  const handleNoTap = () => {
+    if (noBecameYes) {
+      resolveForgiven();
+      return;
+    }
+    try {
+      playSfx('dodge');
+      triggerHaptic('warning');
+    } catch {}
+    setNoTaps((prev) => prev + 1);
+  };
+
+  const yesScale = Math.min(1 + noTaps * 0.12, 1.56);
+  const noScale = noBecameYes ? 1 : Math.max(0.76, 1 - noTaps * 0.045);
+  const noLabel = noBecameYes
+    ? 'Yes, okay 💚'
+    : NO_PLEADING_LABELS[Math.min(noTaps, NO_PLEADING_LABELS.length - 1)];
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, y: -20 }}
-      transition={{ duration: 0.5 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: reducedMotion ? 0 : 0.35 }}
       style={{
-        minHeight: '100vh',
+        flex: 1,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         padding: '2rem 1.25rem',
-        background: 'radial-gradient(ellipse at 50% 35%, #f8f3eb 0%, #f8f3eb 100%)',
-      }}
-    >
-      {!isOpened ? (
-        /* Envelope State */
-        <motion.div
-          initial={{ scale: 0.9, y: 20 }}
-          animate={{ scale: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 220, damping: 20 }}
-          style={{ textAlign: 'center', maxWidth: '380px', width: '100%', position: 'relative' }}
-        >
-          <EmojiReactionBurst burstKey={burstKey} emojis={['🕊️', '✨', '💚', '💌']} count={10} />
-          <div style={{ marginBottom: '0.65rem' }}>
-            <BubuSticker src={BUBU_MEMES.sorrySad} caption="I'm really sorry..." size={96} loading="eager" />
-          </div>
-
-          <span
-            style={{
-              fontSize: '0.72rem',
-              fontWeight: 800,
-              color: '#0f766e',
-              letterSpacing: '0.2em',
-              textTransform: 'uppercase',
-              display: 'block',
-              marginBottom: '0.5rem',
-            }}
-          >
-            A Private Sincere Message
-          </span>
-
-          <h1
-            style={{
-              fontFamily: "'Dancing Script', cursive",
-              fontSize: 'clamp(2rem, 7vw, 2.75rem)',
-              color: '#1c1917',
-              margin: '0 0 0.5rem',
-            }}
-          >
-            For {recipientName}
-          </h1>
-
-          <p style={{ color: '#57534e', fontSize: '0.9rem', marginBottom: '2rem', lineHeight: 1.5 }}>
-            Someone who deeply cares about you left a message from their heart.
-          </p>
-
-          {/* Realistic Envelope Box with Wax Seal */}
-          <div
-            onClick={handleOpenEnvelope}
-            style={{
-              width: '100%',
-              height: '210px',
-              background: 'linear-gradient(145deg, #134e4a, #0f172a)',
-              borderRadius: '20px',
-              border: '1px solid rgba(94, 234, 212, 0.25)',
-              position: 'relative',
-              cursor: 'pointer',
-              boxShadow: '0 20px 50px rgba(0,0,0,0.3), 0 0 30px rgba(45, 212, 191, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
-              transition: 'transform 0.3s ease',
-            }}
-          >
-            {/* Envelope Flap Lines */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: '110px',
-                borderBottom: '1px solid rgba(94, 234, 212, 0.2)',
-                clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
-                background: 'linear-gradient(180deg, #f8f3eb, #f8f3eb)',
-              }}
-            />
-
-            {/* Glowing Wax Seal Button */}
-            <motion.div
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
-              style={{
-                width: '68px',
-                height: '68px',
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, #0d9488 0%, #f8f3eb 60%, #f8f3eb 100%)',
-                border: '3px solid #5eead4',
-                boxShadow: '0 0 25px rgba(94, 234, 212, 0.5), inset 0 2px 4px rgba(255,255,255,0.4)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 5,
-                color: '#fff',
-              }}
-            >
-              <span style={{ fontSize: '1.5rem', lineHeight: 1 }}>🥺</span>
-              <span style={{ fontSize: '0.55rem', fontWeight: 800, letterSpacing: '0.05em', marginTop: '2px', color: '#ccfbf1' }}>
-                OPEN
-              </span>
-            </motion.div>
-          </div>
-
-          <p style={{ color: '#5eead4', fontSize: '0.8rem', marginTop: '1.25rem', opacity: 0.85 }}>
-            ✦ Tap the wax seal to unwrap ✦
-          </p>
-        </motion.div>
-      ) : (
-        /* Unfolded Letter State */
-        <motion.div
-          initial={{ scale: 0.85, opacity: 0, y: 30 }}
-          animate={{ scale: 1, opacity: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-          style={{ maxWidth: '480px', width: '100%', position: 'relative' }}
-        >
-          {/* Parchment Letter Card */}
-          <div
-            style={{
-              background: 'linear-gradient(170deg, #fdfbf7 0%, #f4eee1 100%)',
-              color: '#292524',
-              borderRadius: '24px',
-              padding: 'clamp(1.5rem, 5vw, 2.25rem)',
-              boxShadow: '0 25px 60px rgba(0, 0, 0, 0.7), 0 0 30px rgba(94, 234, 212, 0.15)',
-              border: '1px solid rgba(226, 218, 203, 0.8)',
-              position: 'relative',
-              overflow: 'hidden',
-            }}
-          >
-            {/* Watermark seal behind letter */}
-            <div
-              style={{
-                position: 'absolute',
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                fontSize: '12rem',
-                opacity: 0.04,
-                pointerEvents: 'none',
-                userSelect: 'none',
-              }}
-            >
-              🕊️
-            </div>
-
-            {/* Letter Header */}
-            <div style={{ borderBottom: '1px solid #e7e0d3', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f766e', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                  A Letter of Apology
-                </span>
-                <span style={{ fontSize: '1.2rem' }}>🕊️</span>
-              </div>
-
-              {reasonLabel && (
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    background: 'rgba(15, 118, 110, 0.08)',
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    fontSize: '0.75rem',
-                    color: '#0f766e',
-                    fontWeight: 600,
-                    marginTop: '0.5rem',
-                  }}
-                >
-                  <span>Regarding: {reasonLabel}</span>
-                </div>
-              )}
-
-              <h2
-                style={{
-                  fontFamily: "'Dancing Script', cursive",
-                  fontSize: 'clamp(1.8rem, 6vw, 2.4rem)',
-                  color: '#134e4a',
-                  margin: '0.75rem 0 0',
-                  lineHeight: 1.1,
-                }}
-              >
-                Dearest {recipientName},
-              </h2>
-            </div>
-
-            {/* Typewriter Body */}
-            <div
-              style={{
-                minHeight: '130px',
-                fontFamily: "'Caveat', cursive",
-                fontSize: 'clamp(1.2rem, 4.2vw, 1.45rem)',
-                lineHeight: 1.65,
-                color: '#334155',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}
-            >
-              {displayedText}
-              {!isTypingComplete && (
-                <span
-                  style={{
-                    display: 'inline-block',
-                    width: '2px',
-                    height: '1.2em',
-                    background: '#f8f3eb',
-                    marginLeft: '2px',
-                    verticalAlign: 'middle',
-                    animation: 'typewriterCursor 0.8s infinite',
-                  }}
-                />
-              )}
-            </div>
-
-            {/* Sender Sign-off */}
-            <div style={{ marginTop: '1.75rem', textAlign: 'right', borderTop: '1px solid #e7e0d3', paddingTop: '1rem' }}>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', fontStyle: 'italic' }}>
-                Sincerely & with all my regret,
-              </p>
-              <p
-                style={{
-                  fontFamily: "'Dancing Script', cursive",
-                  fontSize: '1.6rem',
-                  color: '#0f766e',
-                  margin: '0.2rem 0 0',
-                  fontWeight: 700,
-                }}
-              >
-                {senderName || 'Yours Always'}
-              </p>
-            </div>
-          </div>
-
-          {/* Action button */}
-          <motion.button
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={onNext}
-            style={{
-              width: '100%',
-              marginTop: '1.5rem',
-              padding: '16px',
-              borderRadius: '16px',
-              background: 'linear-gradient(135deg, #0d9488, #f8f3eb)',
-              border: 'none',
-              color: '#fff',
-              fontSize: '1rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 4px 25px rgba(13, 148, 136, 0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-            }}
-          >
-            <span>One more important question</span>
-            <span>➔</span>
-          </motion.button>
-        </motion.div>
-      )}
-    </motion.div>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────
-   SCENE 2: FORGIVENESS SCREEN — RUNAWAY "NO" BUTTON
-───────────────────────────────────────────────────────── */
-function SceneForgiveness({ recipientName, senderName, onYes }) {
-  const [noPosition, setNoPosition] = useState({ x: 0, y: 0 });
-  const [evadeCount, setEvadeCount] = useState(0);
-  const [yesScale, setYesScale] = useState(1);
-  const [showForgiveMoment, setShowForgiveMoment] = useState(false);
-
-  const evadePhrases = [
-    'No 💔',
-    'Wait, no! 🥺',
-    'Are you sure? 😭',
-    'Give me a chance! 🙏',
-    'You missed! 😜',
-    'Try clicking YES! 💕',
-    'I promise to be better! ✨',
-    'Pleeease? 🥹',
-  ];
-
-  const reactiveMemes = [
-    { src: BUBU_MEMES.pleadingEyes, caption: 'Notice me please 🥺' },
-    { src: BUBU_MEMES.cryTears, caption: 'Nooo don’t press that 😭' },
-    { src: BUBU_MEMES.phoneCry, caption: 'I’m literally crying rn 💔' },
-    { src: BUBU_MEMES.sorryBow, caption: 'Deepest apologies 🙏' },
-  ];
-  const activeMeme = reactiveMemes[Math.min(evadeCount, reactiveMemes.length - 1)];
-
-  const currentNoPhrase = evadePhrases[Math.min(evadeCount, evadePhrases.length - 1)];
-
-  // Runaway logic: moves away on hover or touch
-  const handleEvade = useCallback(() => {
-    playSfx('dodge');
-    triggerHaptic('warning');
-    setEvadeCount((prev) => prev + 1);
-    setYesScale((prev) => Math.min(prev + 0.08, 1.45));
-
-    const rangeX = typeof window !== 'undefined' ? Math.min(window.innerWidth * 0.35, 140) : 120;
-    const rangeY = typeof window !== 'undefined' ? Math.min(window.innerHeight * 0.25, 120) : 100;
-
-    const newX = (Math.random() - 0.5) * rangeX * 2;
-    const newY = (Math.random() - 0.5) * rangeY * 2;
-
-    setNoPosition({ x: Math.round(newX), y: Math.round(newY) });
-  }, []);
-
-  const handleForgiveYes = () => {
-    playSfx('fanfare');
-    triggerHaptic('success');
-    setShowForgiveMoment(true);
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.5 }}
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '2rem 1.5rem',
-        background: 'radial-gradient(ellipse at 50% 40%, #f8f3eb 0%, #f8f3eb 100%)',
         textAlign: 'center',
-        position: 'relative',
-        overflow: 'hidden',
       }}
     >
-      {/* Floating gentle aura */}
-      <motion.div
-        animate={{ scale: [1, 1.15, 1], opacity: [0.3, 0.55, 0.3] }}
-        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-        style={{
-          position: 'absolute',
-          width: '320px',
-          height: '320px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(45, 212, 191, 0.18) 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }}
-      />
-
       <GifMomentOverlay
         open={showForgiveMoment}
         src={BUBU_MEMES.forgivenHug}
         caption="Thank you for giving us another chance 🫂💚"
-        duration={1600}
-        accentColor="#10b981"
+        duration={1350}
+        accentColor="#0f766e"
         onComplete={() => {
           setShowForgiveMoment(false);
           onYes();
         }}
       />
 
-      <motion.div
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.2 }}
-        style={{ maxWidth: '420px', width: '100%', position: 'relative', zIndex: 3 }}
-      >
+      <div style={{ width: '100%', maxWidth: '390px' }}>
         <div style={{ marginBottom: '0.85rem', minHeight: '110px', display: 'flex', justifyContent: 'center' }}>
           <BubuSticker
             key={activeMeme.src}
@@ -604,264 +260,277 @@ function SceneForgiveness({ recipientName, senderName, onYes }) {
 
         <span
           style={{
-            fontSize: '0.75rem',
+            fontSize: '0.74rem',
             fontWeight: 800,
             color: '#0f766e',
-            letterSpacing: '0.2em',
+            letterSpacing: '0.18em',
             textTransform: 'uppercase',
             display: 'block',
-            marginBottom: '0.5rem',
+            marginBottom: '0.45rem',
           }}
         >
-          A Question From The Heart
+          From The Heart
         </span>
+
+        {reasonLabel && (
+          <div
+            style={{
+              display: 'inline-block',
+              background: 'rgba(15, 118, 110, 0.1)',
+              padding: '5px 12px',
+              borderRadius: '999px',
+              fontSize: '0.78rem',
+              color: '#0f766e',
+              fontWeight: 600,
+              marginBottom: '0.65rem',
+            }}
+          >
+            {reasonLabel}
+          </div>
+        )}
 
         <h1
           style={{
             fontFamily: "'Dancing Script', cursive",
-            fontSize: 'clamp(2.2rem, 7vw, 3.2rem)',
-            color: '#1c1917',
-            margin: '0 0 0.75rem',
+            fontSize: 'clamp(2.1rem, 7vw, 3rem)',
+            color: '#134e4a',
+            margin: '0 0 0.65rem',
             lineHeight: 1.15,
           }}
         >
-          Will You Forgive Me, {recipientName}?
+          Will you forgive me, {recipientName}?
         </h1>
 
-        <p style={{ color: '#57534e', fontSize: '0.92rem', marginBottom: '2.25rem', lineHeight: 1.6 }}>
-          {senderName ? `${senderName} promises` : 'I promise'} to make you smile again, listen with care, and never take your trust for granted.
+        <p style={{ color: '#475569', fontSize: '0.94rem', marginBottom: '2rem', lineHeight: 1.55 }}>
+          {senderName ? `${senderName} promises` : 'I promise'} to listen better, care deeper, and cherish your peace.
         </p>
 
-        {/* Buttons Container */}
+        {/* YES-grows / NO-shrinks controls (>=44px tap targets) */}
         <div
           style={{
             display: 'flex',
+            flexDirection: 'column',
             alignItems: 'center',
+            gap: '1.15rem',
+            minHeight: '130px',
             justifyContent: 'center',
-            gap: '1.25rem',
-            minHeight: '90px',
-            position: 'relative',
           }}
         >
-          {/* Pulsing Big YES Button */}
           <motion.button
+            type="button"
             animate={{ scale: yesScale }}
-            whileHover={{ scale: yesScale * 1.05 }}
-            whileTap={{ scale: yesScale * 0.95 }}
-            onClick={handleForgiveYes}
+            transition={reducedMotion ? { duration: 0 } : springs.snappy}
+            onClick={resolveForgiven}
             style={{
-              padding: '16px 36px',
+              minHeight: '48px',
+              minWidth: '180px',
+              padding: '12px 28px',
               borderRadius: '999px',
-              background: 'linear-gradient(135deg, #10b981, #059669)',
+              background: 'linear-gradient(135deg, #0d9488, #0f766e)',
               border: 'none',
               color: '#fff',
-              fontSize: '1.1rem',
+              fontSize: '1.05rem',
               fontWeight: 800,
               cursor: 'pointer',
-              boxShadow: '0 0 35px rgba(16, 185, 129, 0.4), 0 6px 20px rgba(0,0,0,0.18)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              zIndex: 10,
+              boxShadow: '0 8px 24px rgba(15, 118, 110, 0.32)',
               touchAction: 'manipulation',
-              transition: 'transform 0.2s cubic-bezier(0.23, 1, 0.32, 1)',
             }}
           >
-            <span>YES, I Forgive You 💕</span>
+            Yes, I forgive you 💚
           </motion.button>
 
-          {/* Runaway Impossible NO Button */}
           <motion.button
-            animate={{ x: noPosition.x, y: noPosition.y }}
-            transition={springs.snappy}
-            onMouseEnter={handleEvade}
-            onTouchStart={handleEvade}
-            onClick={handleEvade}
+            type="button"
+            animate={{ scale: noScale }}
+            transition={reducedMotion ? { duration: 0 } : springs.snappy}
+            onClick={handleNoTap}
             style={{
-              padding: '12px 24px',
+              minHeight: '44px',
+              minWidth: '136px',
+              padding: '10px 22px',
               borderRadius: '999px',
-              background: 'rgba(28, 25, 23, 0.08)',
-              border: '1px solid rgba(28, 25, 23, 0.2)',
-              color: '#57534e',
-              fontSize: '0.9rem',
-              fontWeight: 600,
+              background: noBecameYes
+                ? 'linear-gradient(135deg, #14b8a6, #0d9488)'
+                : 'rgba(19, 78, 74, 0.08)',
+              border: noBecameYes ? 'none' : '1px solid rgba(19, 78, 74, 0.22)',
+              color: noBecameYes ? '#fff' : '#334155',
+              fontSize: '0.92rem',
+              fontWeight: 700,
               cursor: 'pointer',
-              position: 'relative',
-              userSelect: 'none',
-              whiteSpace: 'nowrap',
               touchAction: 'manipulation',
             }}
           >
-            {currentNoPhrase}
+            {noLabel}
           </motion.button>
         </div>
 
-        {evadeCount > 0 && (
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            style={{ fontSize: '0.8rem', color: '#0f766e', marginTop: '1.5rem', fontStyle: 'italic', fontWeight: 600 }}
-          >
-            {evadeCount >= 4 ? '✨ It seems there’s only one true answer! 💖' : 'Hint: The green button is waiting for you! 😊'}
-          </motion.p>
+        {noTaps > 0 && (
+          <p style={{ fontSize: '0.84rem', color: '#0f766e', marginTop: '1.25rem', fontWeight: 600 }}>
+            {noBecameYes
+              ? 'Both buttons say yes now — thank you for your big heart 💚'
+              : `Attempt ${noTaps} of ${MAX_NO_TAPS} — I really mean it 🥺`}
+          </p>
         )}
-      </motion.div>
+      </div>
     </motion.div>
   );
 }
 
 /* ─────────────────────────────────────────────────────────
-   SCENE 3: SACRED MEMORY GALLERY / PROMISES
+   SCENE 2: SCRATCH REVEAL (FORGIVENESS LINE TEXT)
 ───────────────────────────────────────────────────────── */
-function SceneMemories({ photos, recipientName, senderName, onNext }) {
-  // Fallback promises if no photos uploaded
-  const fallbackPromises = [
-    {
-      title: 'Active Listening',
-      text: 'I promise to listen without getting defensive, and make you feel truly heard.',
-      icon: '👂',
-    },
-    {
-      title: 'Cherishing Your Peace',
-      text: 'I promise to be your safe space and bring calm to your days, never storm.',
-      icon: '🌿',
-    },
-    {
-      title: 'Growing Together',
-      text: 'I promise to learn from my mistakes and love you better with each passing day.',
-      icon: '🤝',
-    },
-  ];
+function SceneScratchForgiveness({ recipientName, forgivenessLine, onNext }) {
+  const [revealed, setRevealed] = useState(false);
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.5 }}
       style={{
-        minHeight: '100vh',
+        flex: 1,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         padding: '2rem 1.25rem',
-        background: 'radial-gradient(ellipse at 50% 40%, #f8f3eb 0%, #f8f3eb 100%)',
         textAlign: 'center',
       }}
     >
-      <span
-        style={{
-          fontSize: '0.75rem',
-          fontWeight: 800,
-          color: '#5eead4',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          display: 'block',
-          marginBottom: '0.5rem',
-        }}
-      >
-        {photos.length > 0 ? 'Cherished Memories' : 'Vows of Sincerity'}
-      </span>
+      <div style={{ width: '100%', maxWidth: '380px' }}>
+        <p style={{ color: '#0f766e', fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.16em', textTransform: 'uppercase', margin: '0 0 0.4rem' }}>
+          A Sincere Promise
+        </p>
+        <h2
+          style={{
+            fontFamily: "'Dancing Script', cursive",
+            fontSize: 'clamp(1.9rem, 6vw, 2.5rem)',
+            color: '#134e4a',
+            margin: '0 0 1.25rem',
+          }}
+        >
+          Just for you, {recipientName}
+        </h2>
 
-      <h2
-        style={{
-          fontFamily: "'Dancing Script', cursive",
-          fontSize: 'clamp(2rem, 6vw, 2.75rem)',
-          color: '#fff',
-          margin: '0 0 1.5rem',
-        }}
-      >
-        {photos.length > 0 ? `Moments Worth Protecting 📸` : `My Promises To You, ${recipientName} ✨`}
-      </h2>
+        <ScratchReveal
+          template="emotional-apology"
+          text={forgivenessLine}
+          foilLabel="Scratch to reveal"
+          foilSublabel="Rub gently with your finger"
+          height="220px"
+          borderRadius="20px"
+          onComplete={() => setRevealed(true)}
+        />
 
-      {photos.length > 0 ? (
-        <div style={{ width: '100%', maxWidth: '380px' }}>
-          <PolaroidStack photos={photos} accentColor="#14b8a6" />
-          <motion.button
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
+        <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
             onClick={() => {
-              playSfx('whoosh');
-              triggerHaptic('selection');
+              try {
+                playSfx('whoosh');
+                triggerHaptic('selection');
+              } catch {}
               onNext();
             }}
             style={{
-              marginTop: '1.5rem',
-              padding: '13px 32px',
+              minHeight: '48px',
+              minWidth: '190px',
+              padding: '12px 28px',
               borderRadius: '999px',
-              background: 'linear-gradient(135deg, #14b8a6, #0d9488)',
-              border: 'none',
-              color: '#fff',
-              cursor: 'pointer',
+              background: revealed
+                ? 'linear-gradient(135deg, #0d9488, #0f766e)'
+                : 'rgba(15, 118, 110, 0.12)',
+              border: revealed ? 'none' : '1px solid rgba(15, 118, 110, 0.28)',
+              color: revealed ? '#fff' : '#0f766e',
+              fontSize: '0.96rem',
               fontWeight: 700,
-              fontSize: '0.98rem',
-              boxShadow: '0 4px 20px rgba(13, 148, 136, 0.35)',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
             }}
           >
-            Continue ➔
-          </motion.button>
+            Read my full letter 💌
+          </button>
         </div>
-      ) : (
-        /* Fallback Promise Cards */
-        <div style={{ maxWidth: '420px', width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div style={{ marginBottom: '0.25rem' }}>
-            <BubuSticker src={BUBU_MEMES.holdingHands} caption="Always on your team 🤝" size={92} />
-          </div>
-          {fallbackPromises.map((p, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.12 * (i + 1) }}
-              style={{
-                background: 'rgba(28, 25, 23, 0.06)',
-                border: '1px solid rgba(13, 148, 136, 0.25)',
-                borderRadius: '16px',
-                padding: '1.25rem',
-                textAlign: 'left',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px',
-              }}
-            >
-              <span style={{ fontSize: '1.75rem', lineHeight: 1 }}>{p.icon}</span>
-              <div>
-                <h4 style={{ margin: '0 0 4px', fontSize: '0.95rem', color: '#0f766e', fontWeight: 700 }}>
-                  {p.title}
-                </h4>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#44403c', lineHeight: 1.5 }}>
-                  {p.text}
-                </p>
-              </div>
-            </motion.div>
-          ))}
+      </div>
+    </motion.div>
+  );
+}
 
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
+/* ─────────────────────────────────────────────────────────
+   SCENE 3: TYPEWRITER APOLOGY LETTER -> onReachEnd(true)
+───────────────────────────────────────────────────────── */
+function SceneApologyLetter({ recipientName, senderName, whatHappenedType, letter, onCompleteLetter, onNext }) {
+  const [letterDone, setLetterDone] = useState(false);
+
+  const handleComplete = useCallback(() => {
+    setLetterDone(true);
+    try {
+      playSfx('chime');
+    } catch {}
+    onCompleteLetter?.();
+  }, [onCompleteLetter]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '2rem 1.25rem',
+        textAlign: 'center',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: '390px' }}>
+        <p style={{ color: '#0f766e', fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.16em', textTransform: 'uppercase', margin: '0 0 0.75rem' }}>
+          A Letter of Apology
+        </p>
+
+        <TypewriterLetter
+          template="emotional-apology"
+          greeting={`Dearest ${recipientName},`}
+          message={letter}
+          signOff="Sincerely, with all my heart,"
+          senderName={senderName || 'Yours always'}
+          minHeight="240px"
+          maxHeight="360px"
+          onComplete={handleComplete}
+        />
+
+        {letterDone && (
+          <button
+            type="button"
             onClick={() => {
-              playSfx('whoosh');
-              triggerHaptic('selection');
+              try {
+                playSfx('whoosh');
+                triggerHaptic('selection');
+              } catch {}
               onNext();
             }}
             style={{
-              marginTop: '1rem',
-              padding: '14px',
-              borderRadius: '16px',
-              background: 'linear-gradient(135deg, #14b8a6, #0d9488)',
+              width: '100%',
+              minHeight: '48px',
+              marginTop: '1.25rem',
+              padding: '12px 24px',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, #0d9488, #0f766e)',
               border: 'none',
               color: '#fff',
-              fontSize: '1rem',
+              fontSize: '0.98rem',
               fontWeight: 700,
               cursor: 'pointer',
-              boxShadow: '0 4px 20px rgba(13, 148, 136, 0.35)',
+              boxShadow: '0 6px 22px rgba(15, 118, 110, 0.3)',
+              touchAction: 'manipulation',
             }}
           >
-            Continue ➔
-          </motion.button>
-        </div>
-      )}
+            Continue →
+          </button>
+        )}
+      </div>
     </motion.div>
   );
 }
@@ -869,141 +538,126 @@ function SceneMemories({ photos, recipientName, senderName, onNext }) {
 /* ─────────────────────────────────────────────────────────
    SCENE 4: THANK YOU (FORGIVENESS EMBRACED)
 ───────────────────────────────────────────────────────── */
-function SceneThankYou({ recipientName, senderName, onReplay, onGoToReact, reactUrl }) {
+function SceneThankYou({ recipientName, senderName, reducedMotion, onReplay, onGoToReact, hasReactAction }) {
   useEffect(() => {
-    playSfx('fanfare');
+    try {
+      playSfx('fanfare');
+    } catch {}
   }, []);
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
+      initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.5 }}
       style={{
-        minHeight: '100vh',
+        flex: 1,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '2rem 1.5rem',
-        background: 'radial-gradient(ellipse at 50% 35%, #f8f3eb 0%, #f8f3eb 100%)',
+        padding: '2rem 1.25rem',
         textAlign: 'center',
         position: 'relative',
         overflow: 'hidden',
       }}
     >
-      <ConfettiOverlay active mode="hearts" colors={['#14b8a6', '#f43f5e', '#fbbf24', '#2dd4bf']} count={36} />
+      {!reducedMotion && (
+        <ConfettiOverlay active mode="hearts" colors={['#14b8a6', '#f43f5e', '#fbbf24', '#2dd4bf']} count={32} />
+      )}
 
-      <motion.div
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.2, ...springs.smooth }}
-        style={{ maxWidth: '420px', width: '100%', position: 'relative', zIndex: 3 }}
-      >
-        <div style={{ marginBottom: '0.75rem' }}>
-          <BubuSticker src={BUBU_MEMES.forgivenHug} caption="Best hug ever 🫂💚" size={110} loading="eager" />
+      <div style={{ width: '100%', maxWidth: '390px', position: 'relative', zIndex: 2 }}>
+        <div style={{ marginBottom: '0.75rem', display: 'flex', justifyContent: 'center' }}>
+          <BubuSticker src={BUBU_MEMES.forgivenHug} caption="Best hug ever 🫂💚" size={108} loading="eager" />
         </div>
 
-        <h1
+        <h2
           style={{
             fontFamily: "'Dancing Script', cursive",
-            fontSize: 'clamp(2.3rem, 7vw, 3.4rem)',
+            fontSize: 'clamp(2.1rem, 7vw, 2.9rem)',
             color: '#0f766e',
             margin: '0 0 0.5rem',
             lineHeight: 1.15,
           }}
         >
           Thank You For Forgiving Me
-        </h1>
+        </h2>
 
-        <p
-          style={{
-            fontFamily: "'Caveat', cursive",
-            fontSize: '1.4rem',
-            color: '#115e59',
-            margin: '0 0 1.25rem',
-            fontWeight: 600,
-          }}
-        >
-          You mean the absolute world to me, {recipientName}.
+        <p style={{ color: '#134e4a', fontSize: '0.98rem', margin: '0 0 1.25rem', fontWeight: 600, lineHeight: 1.55 }}>
+          You mean the world to me, {recipientName}. Thank you for giving us a fresh start.
         </p>
 
         <div
           style={{
-            background: 'rgba(255, 255, 255, 0.72)',
-            border: '1px solid rgba(13, 148, 136, 0.25)',
-            borderRadius: '20px',
-            padding: '1.35rem',
-            marginBottom: '1.25rem',
-            backdropFilter: 'blur(10px)',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
+            background: 'rgba(255, 255, 255, 0.85)',
+            border: '1px solid rgba(15, 118, 110, 0.2)',
+            borderRadius: '18px',
+            padding: '1.15rem',
+            marginBottom: '1rem',
           }}
         >
-          <p style={{ margin: 0, fontSize: '0.92rem', color: '#334155', lineHeight: 1.65 }}>
-            &ldquo;Your grace and kindness give us a fresh start. I promise to cherish you, communicate honestly, and love you better each and every day.&rdquo;
+          <p style={{ margin: 0, fontSize: '0.92rem', color: '#334155', lineHeight: 1.6 }}>
+            Forever grateful, <strong style={{ color: '#0f766e' }}>{senderName || 'Me'}</strong> ✨
           </p>
-
-          <div style={{ marginTop: '1rem', color: '#0f766e', fontWeight: 700, fontSize: '0.9rem' }}>
-            Forever grateful, {senderName || 'Me'} ✨
-          </div>
         </div>
 
-        <ReactionMemeStrip mood="sorry" size={68} />
+        <ReactionMemeStrip mood="sorry" size={64} />
 
-        {/* Action Buttons */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', marginTop: '1rem' }}>
-          {onGoToReact && (
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => { triggerHaptic('success'); onGoToReact(); }}
+          {hasReactAction && (
+            <button
+              type="button"
               id="apology-final-wrap-btn"
+              onClick={() => {
+                try {
+                  triggerHaptic('success');
+                } catch {}
+                onGoToReact();
+              }}
               style={{
-                padding: '16px 40px',
+                width: '100%',
+                minHeight: '50px',
+                padding: '14px 24px',
                 borderRadius: '999px',
-                background: 'linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)',
+                background: 'linear-gradient(135deg, #14b8a6 0%, #0f766e 100%)',
                 border: 'none',
-                color: '#ffffff',
-                fontSize: '1.02rem',
+                color: '#fff',
+                fontSize: '1rem',
                 fontWeight: 800,
                 cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '10px',
-                boxShadow: '0 8px 30px rgba(20, 184, 166, 0.45)',
+                boxShadow: '0 8px 26px rgba(15, 118, 110, 0.35)',
+                touchAction: 'manipulation',
               }}
             >
-              <span>💌</span>
-              <span>Send Your Reaction &amp; Thoughts</span>
-              <span>➔</span>
-            </motion.button>
+              Send Your Reaction 💌
+            </button>
           )}
 
-          {/* Replay Button */}
-          <motion.button
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => { triggerHaptic('selection'); onReplay(); }}
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                triggerHaptic('selection');
+              } catch {}
+              onReplay();
+            }}
             style={{
-              padding: '12px 28px',
+              minHeight: '44px',
+              padding: '10px 24px',
               borderRadius: '999px',
-              background: 'rgba(13, 148, 136, 0.1)',
-              border: '1px solid rgba(13, 148, 136, 0.3)',
+              background: 'rgba(15, 118, 110, 0.1)',
+              border: '1px solid rgba(15, 118, 110, 0.28)',
               color: '#0f766e',
-              fontSize: '0.88rem',
+              fontSize: '0.9rem',
               fontWeight: 700,
               cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              transition: 'background-color 0.2s ease, transform 0.2s ease',
+              touchAction: 'manipulation',
             }}
           >
-            <span>🔄 Replay Experience</span>
-          </motion.button>
+            🔄 Replay Experience
+          </button>
         </div>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }

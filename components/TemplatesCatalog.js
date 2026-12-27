@@ -8,6 +8,7 @@ import { springs } from '@/lib/motion';
 import PreviewDemoButton from '@/components/PreviewDemoButton';
 import { triggerHaptic } from '@/lib/haptics';
 import TemplateClayIcon, { ClayActionIcon } from '@/components/TemplateClayIcon';
+import { isNewYearVisible } from '@/lib/seasonal-themes';
 
 const ALL_CATEGORY = 'All experiences';
 
@@ -81,7 +82,9 @@ export default function TemplatesCatalog({ templates }) {
   const normalizedQuery = query.trim().toLowerCase();
   
   const visibleTemplates = useMemo(() => {
+    const showNewYear = isNewYearVisible();
     const filtered = templates.filter((template) => {
+      if (template.id === 'new-year' && !showNewYear) return false;
       const matchesCategory = activeCategory === ALL_CATEGORY || template.category === activeCategory;
       const searchableText = [
         template.title,

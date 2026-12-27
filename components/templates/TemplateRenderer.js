@@ -6,6 +6,8 @@ import ProposalExperience from './proposal/ProposalExperience';
 import AnniversaryExperience from './anniversary/AnniversaryExperience';
 import ApologyExperience from './apology/ApologyExperience';
 import IMissYouExperience from './missyou/IMissYouExperience';
+import NewYearExperience from './seasonal/NewYearExperience';
+import ValentineWeekExperience from './seasonal/ValentineWeekExperience';
 
 /**
  * 5-Template Experience Dispatcher
@@ -37,6 +39,12 @@ export default function TemplateRenderer({ note, isPreview = false, onReachEnd, 
       break;
     case 'i-miss-you':
       experience = <IMissYouExperience note={note} isPreview={isPreview} onReachEnd={onReachEnd} onGoToReact={onGoToReact} reactUrl={reactUrl} />;
+      break;
+    case 'new-year':
+      experience = <NewYearExperience note={note} isPreview={isPreview} onReachEnd={onReachEnd} />;
+      break;
+    case 'valentine-week':
+      experience = <ValentineWeekExperience note={note} isPreview={isPreview} onReachEnd={onReachEnd} />;
       break;
     default:
       experience = <ProposalExperience note={note} isPreview={isPreview} onReachEnd={onReachEnd} onGoToReact={onGoToReact} reactUrl={reactUrl} />;

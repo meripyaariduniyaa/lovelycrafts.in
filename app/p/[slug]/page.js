@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import RecipientExperienceWrapper from '@/components/RecipientExperienceWrapper';
 import { resolveNoteSlug } from '@/lib/resolve-note-slug';
+import { optimizeGiftImage } from '@/lib/cloudinary-url';
+import { isGiftLocked, buildLockedGiftPayload } from '@/lib/countdown';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,8 +42,9 @@ export default async function CustomLinkPage({ params }) {
   const resolvedNote = await resolveNoteSlug(slug);
   const apology = resolvedNote?.data || null;
 
+  const nowMs = Date.now();
   const expires = apology?.expires_at?.toDate?.() || (apology?.expires_at ? new Date(apology.expires_at) : null);
-  const valid = apology?.is_paid === true && expires && expires.getTime() > Date.now();
+  const valid = apology?.is_paid === true && expires && expires.getTime() > nowMs;
 
   if (!valid || !apology) {
     return (
@@ -62,18 +65,41 @@ export default async function CustomLinkPage({ params }) {
     );
   }
 
+  // Server-side countdown lock: NEVER serialize private gift content when locked
+  if (isGiftLocked(apology, nowMs)) {
+    const lockedNote = buildLockedGiftPayload(apology, resolvedNote.id, slug, nowMs);
+    return (
+      <main className="recipient-experience" aria-label="A private LovelyCrafts experience">
+        <RecipientExperienceWrapper note={lockedNote} />
+      </main>
+    );
+  }
+
   // Create a clean, plain serializable JavaScript object for the Client Component
+  const rawImages = Array.isArray(apology.image_urls) ? apology.image_urls : [];
+  const optimizedImages = rawImages.map((img) =>
+    typeof img === 'string' ? optimizeGiftImage(img, 1080) : img
+  );
+  const voiceNoteUrl = apology.voiceNoteUrl || apology.voice_note_url || null;
+
   const serializableNote = {
     id: resolvedNote.id,
     slug: slug || apology.custom_slug || resolvedNote.id,
     recipient_name: apology.recipient_name || '',
     custom_message: apology.custom_message || '',
-    image_urls: Array.isArray(apology.image_urls) ? apology.image_urls : [],
+    image_urls: optimizedImages,
     shagun_qr_url: apology.shagun_qr_url || null,
     custom_details: apology.custom_details || null,
     template: apology.template || 'default',
+    themeId: apology.themeId || null,
     custom_slug: apology.custom_slug || null,
     is_paid: apology.is_paid || false,
+    voiceNoteUrl,
+    voiceNoteDurationSec: apology.voiceNoteDurationSec ?? null,
+    musicTrack: apology.musicTrack ?? null,
+    unlockTimezone: apology.unlockTimezone ?? null,
+    mechanicConfig: apology.mechanicConfig || null,
+    mechanicsVersion: Number(apology.mechanicsVersion) || 1,
   };
 
   return (

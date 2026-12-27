@@ -1,181 +1,21 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { playSfx } from '@/lib/sfx';
 import { triggerHaptic } from '@/lib/haptics';
 import { BUBU_MEMES, BubuSticker } from './MemeStickers';
+import ScratchReveal from './ScratchReveal';
 
 /**
- * ScratchPhotoCard: Interactive canvas scratch-to-reveal photo component
- */
-function ScratchPhotoCard({ photo, accentColor, onScratchComplete }) {
-  const canvasRef = useRef(null);
-  const [isRevealed, setIsRevealed] = useState(false);
-  const isDrawing = useRef(false);
-  const strokeCount = useRef(0);
-
-  useEffect(() => {
-    setIsRevealed(false);
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    const width = canvas.width;
-    const height = canvas.height;
-
-    ctx.globalCompositeOperation = 'source-over';
-    
-    // Draw rich metallic gold/pink scratch gradient
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, '#f59e0b');
-    grad.addColorStop(0.3, '#fbbf24');
-    grad.addColorStop(0.7, '#f43f5e');
-    grad.addColorStop(1, '#be185d');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Draw sparkle pattern
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-    for (let i = 0; i < 40; i++) {
-      const sx = (i * 37 + 13) % width;
-      const sy = (i * 53 + 7) % height;
-      ctx.beginPath();
-      ctx.arc(sx, sy, (i % 3) + 1.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Scratch prompt text
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.5)';
-    ctx.shadowBlur = 8;
-    ctx.fillText('✨ Scratch to reveal memory ✨', width / 2, height / 2 - 10);
-
-    ctx.font = '500 12px Inter, sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillText('Rub with finger or mouse', width / 2, height / 2 + 16);
-  }, [photo.url]);
-
-  const scratch = (clientX, clientY) => {
-    if (isRevealed) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = (clientX - rect.left) * (canvas.width / rect.width);
-    const y = (clientY - rect.top) * (canvas.height / rect.height);
-
-    const ctx = canvas.getContext('2d');
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(x, y, 30, 0, Math.PI * 2);
-    ctx.fill();
-
-    strokeCount.current += 1;
-    if (strokeCount.current % 6 === 0) {
-      checkProgress(canvas, ctx);
-    }
-  };
-
-  const checkProgress = (canvas, ctx) => {
-    if (isRevealed) return;
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const pixels = imageData.data;
-    let transparentCount = 0;
-
-    for (let i = 3; i < pixels.length; i += 64) {
-      if (pixels[i] === 0) transparentCount++;
-    }
-
-    const totalSampled = pixels.length / 64;
-    const clearedRatio = transparentCount / totalSampled;
-
-    if (clearedRatio > 0.45) {
-      setIsRevealed(true);
-      playSfx('sparkle');
-      triggerHaptic('success');
-      if (onScratchComplete) onScratchComplete();
-    }
-  };
-
-  const handleMouseDown = (e) => { isDrawing.current = true; scratch(e.clientX, e.clientY); };
-  const handleMouseMove = (e) => { if (isDrawing.current) scratch(e.clientX, e.clientY); };
-  const handleMouseUp = () => { isDrawing.current = false; };
-  const handleTouchStart = (e) => { isDrawing.current = true; if (e.touches[0]) scratch(e.touches[0].clientX, e.touches[0].clientY); };
-  const handleTouchMove = (e) => { if (isDrawing.current && e.touches[0]) scratch(e.touches[0].clientX, e.touches[0].clientY); };
-  const handleTouchEnd = () => { isDrawing.current = false; };
-
-  return (
-    <div style={{ width: '100%', height: '260px', borderRadius: '10px', overflow: 'hidden', background: '#f8f3eb', position: 'relative' }}>
-      {/* Photo Image */}
-      <img
-        src={photo.url}
-        alt={photo.caption || 'Polaroid moment'}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          display: 'block',
-        }}
-      />
-
-      {/* Scratch Layer */}
-      <AnimatePresence>
-        {!isRevealed && (
-          <motion.canvas
-            ref={canvasRef}
-            width={340}
-            height={260}
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.5 } }}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              cursor: 'crosshair',
-              touchAction: 'none',
-              zIndex: 2,
-            }}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Glossy light reflection sheen when revealed */}
-      {isRevealed && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background: 'linear-gradient(135deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 60%)',
-            pointerEvents: 'none',
-            zIndex: 1,
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/**
- * 3D Interactive Polaroid Cards with Scratch-to-Reveal Mechanic
+ * 3D Interactive Polaroid Cards with shared ScratchReveal mechanic
  */
 export default function PolaroidStack({
   photos = [],
   caption = '',
   maxDisplay = 4,
   accentColor = '#f43f5e',
+  template = 'proposal',
   defaultPhotos: customDefaultPhotos,
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -260,11 +100,18 @@ export default function PolaroidStack({
             overflow: 'hidden',
           }}
         >
-          {/* Scratch photo canvas replacing static frame */}
-          <ScratchPhotoCard
-            photo={currentPhoto}
+          {/* Shared ScratchReveal replacing duplicate canvas logic */}
+          <ScratchReveal
+            template={template}
+            imageUrl={currentPhoto.url}
+            photoAlt={currentPhoto.caption || 'Polaroid moment'}
+            foilLabel="Scratch to reveal memory"
+            foilSublabel="Rub with finger or mouse"
+            foilColors={['#f59e0b', '#fbbf24', '#f43f5e', '#be185d']}
             accentColor={accentColor}
-            onScratchComplete={handleScratchDone}
+            height="260px"
+            borderRadius="10px"
+            onComplete={handleScratchDone}
           />
 
           {/* Momentary GIF celebration badge on scratch reveal */}
@@ -329,14 +176,15 @@ export default function PolaroidStack({
               background: 'rgba(255,255,255,0.12)',
               border: '1px solid rgba(255,255,255,0.2)',
               borderRadius: '50%',
-              width: '32px',
-              height: '32px',
+              width: '44px',
+              height: '44px',
               color: '#fff',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '14px',
+              fontSize: '16px',
+              touchAction: 'manipulation',
               transition: 'background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease',
             }}
           >
@@ -354,8 +202,8 @@ export default function PolaroidStack({
                   setActiveIndex(i);
                 }}
                 style={{
-                  width: activeIndex === i ? '22px' : '8px',
-                  height: '8px',
+                  width: activeIndex === i ? '22px' : '10px',
+                  height: '10px',
                   borderRadius: '99px',
                   background: activeIndex === i ? accentColor : 'rgba(255, 255, 255, 0.35)',
                   border: 'none',
@@ -374,14 +222,15 @@ export default function PolaroidStack({
               background: 'rgba(255,255,255,0.12)',
               border: '1px solid rgba(255,255,255,0.2)',
               borderRadius: '50%',
-              width: '32px',
-              height: '32px',
+              width: '44px',
+              height: '44px',
               color: '#fff',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '14px',
+              fontSize: '16px',
+              touchAction: 'manipulation',
               transition: 'background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease',
             }}
           >
