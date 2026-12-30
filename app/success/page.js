@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import { motion, AnimatePresence } from 'framer-motion';
 import { db } from '@/lib/firebase';
 import { templates } from '@/lib/templates';
+import { buildNewYear2027WhatsAppText } from '@/lib/new-year-2027';
 import { springs } from '@/lib/motion';
 import { createKeepsakePoster } from '@/components/KeepsakePoster';
 import ConfettiOverlay from '@/components/templates/common/ConfettiOverlay';
@@ -186,6 +187,11 @@ function SuccessContent() {
 
   const getShareText = () => {
     const link = getShareUrl();
+    if (note?.template === 'new-year-2027') {
+      return buildNewYear2027WhatsAppText(link, {
+        receiverName: note?.receiverName || note?.recipient_name || '',
+      });
+    }
     const name = note?.recipient_name || 'you';
     return `Hey ${name}! 🎁 Someone crafted a beautiful private interactive experience just for you...\n\nTap here to unwrap your moment: ${link}\n\n✨ Made with love on LovelyCrafts`;
   };

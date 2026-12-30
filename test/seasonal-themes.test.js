@@ -58,8 +58,8 @@ test('formatThemeCopy substitutes placeholders cleanly', () => {
   assert.equal(getSeasonalTheme('chocolate-day', 'valentine-week').id, 'chocolate-day');
 });
 
-test('templates catalog lists new-year and valentine-week at flat ₹99', () => {
-  const ny = templates.find((t) => t.id === 'new-year');
+test('templates catalog lists new-year-2027 and valentine-week at flat ₹99', () => {
+  const ny = templates.find((t) => t.id === 'new-year-2027');
   const vw = templates.find((t) => t.id === 'valentine-week');
   assert.ok(ny);
   assert.ok(vw);

@@ -7,6 +7,7 @@ import AnniversaryExperience from './anniversary/AnniversaryExperience';
 import ApologyExperience from './apology/ApologyExperience';
 import IMissYouExperience from './missyou/IMissYouExperience';
 import NewYearExperience from './seasonal/NewYearExperience';
+import NewYear2027Experience from './seasonal/NewYear2027Experience';
 import ValentineWeekExperience from './seasonal/ValentineWeekExperience';
 
 /**
@@ -42,6 +43,9 @@ export default function TemplateRenderer({ note, isPreview = false, onReachEnd, 
       break;
     case 'new-year':
       experience = <NewYearExperience note={note} isPreview={isPreview} onReachEnd={onReachEnd} />;
+      break;
+    case 'new-year-2027':
+      experience = <NewYear2027Experience note={note} isPreview={isPreview} />;
       break;
     case 'valentine-week':
       experience = <ValentineWeekExperience note={note} isPreview={isPreview} onReachEnd={onReachEnd} />;

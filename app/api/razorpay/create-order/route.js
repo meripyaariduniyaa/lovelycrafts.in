@@ -4,16 +4,31 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { resolveCoupon } from '@/lib/coupons';
 import { verifyReferral } from '@/lib/referral-crypto';
 import { getTemplatePrice } from '@/lib/pricing';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { logEvent } from '@/lib/logger';
+
+const ORDER_REUSE_WINDOW_MS = 25 * 60 * 1000;
 
 export async function POST(request) {
   try {
     const adminDb = getAdminDb();
+    const limited = await enforceRateLimit(request, {
+      route: 'razorpay-create-order',
+      limit: 10,
+      windowMs: 60_000,
+      db: adminDb,
+    });
+    if (limited) {
+      logEvent('warn', 'rate_limited', { route: 'razorpay-create-order' });
+      return limited;
+    }
     const { apologyId, couponCode, buyerName, buyerEmail, buyerPhone, buyerStateCode, buyerStateName } = await request.json();
     if (typeof apologyId !== 'string' || !apologyId.trim()) {
       return NextResponse.json({ error: 'Gift identifier is required.' }, { status: 400 });
     }
 
-    const snap = await adminDb.collection('notes').doc(apologyId).get();
+    const noteRef = adminDb.collection('notes').doc(apologyId);
+    const snap = await noteRef.get();
     if (!snap.exists) return NextResponse.json({ error: 'Note not found.' }, { status: 404 });
 
     const raw = snap.data();
@@ -76,6 +91,30 @@ export async function POST(request) {
 
       const discountRatio = discountPercent / 100;
       const discountedAmount = Math.max(100, Math.round(totalAmount * (1 - discountRatio))); // Amount in paise
+      const pending = raw.pending_razorpay_order;
+      const couponKey = appliedCoupon.code || '';
+      if (
+        pending?.id &&
+        Number(pending.amount) === discountedAmount &&
+        (pending.couponCode || '') === couponKey &&
+        Date.now() - Number(pending.createdAtMs || 0) < ORDER_REUSE_WINDOW_MS
+      ) {
+        logEvent('info', 'order_reused', { noteId: apologyId, orderId: pending.id, amount: discountedAmount });
+        return NextResponse.json({
+          orderId: pending.id,
+          amount: discountedAmount,
+          currency: 'INR',
+          keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+          couponApplied: true,
+          couponCode: appliedCoupon.code,
+          couponId: appliedCoupon.id || null,
+          creatorId: attributedCreatorId,
+          attributionSource,
+          discountPercent,
+          reused: true,
+          message: `✅ ${appliedCoupon.label || `${discountPercent}% discount applied`}! You pay ₹${(discountedAmount / 100).toFixed(0)} instead of ₹${(totalAmount / 100).toFixed(0)}.`
+        });
+      }
       const keyId = process.env.RAZORPAY_KEY_ID;
       const keySecret = process.env.RAZORPAY_KEY_SECRET;
       if (!keyId || !keySecret) {
@@ -108,6 +147,16 @@ export async function POST(request) {
         }
       });
 
+      await noteRef.update({
+        pending_razorpay_order: {
+          id: order.id,
+          amount: order.amount,
+          couponCode: appliedCoupon.code || '',
+          createdAtMs: Date.now(),
+        },
+      }).catch(() => {});
+      logEvent('info', 'order_created', { noteId: apologyId, orderId: order.id, amount: order.amount, discountPercent });
+
       return NextResponse.json({
         orderId: order.id,
         amount: order.amount,
@@ -123,7 +172,31 @@ export async function POST(request) {
       });
     }
 
-    // No coupon applied
+    // No coupon applied — reuse recent matching unpaid order if present
+    const pending = raw.pending_razorpay_order;
+    if (
+      pending?.id &&
+      Number(pending.amount) === totalAmount &&
+      !pending.couponCode &&
+      Date.now() - Number(pending.createdAtMs || 0) < ORDER_REUSE_WINDOW_MS
+    ) {
+      logEvent('info', 'order_reused', { noteId: apologyId, orderId: pending.id, amount: totalAmount });
+      return NextResponse.json({
+        orderId: pending.id,
+        amount: totalAmount,
+        currency: 'INR',
+        keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        couponApplied: false,
+        couponCode: null,
+        couponId: null,
+        creatorId: attributedCreatorId,
+        attributionSource,
+        discountPercent: 0,
+        reused: true,
+        message: 'No coupon applied.'
+      });
+    }
+
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
     if (!keyId || !keySecret) {
@@ -150,6 +223,16 @@ export async function POST(request) {
         buyerStateName: buyerStateName || '',
       }
     });
+
+    await noteRef.update({
+      pending_razorpay_order: {
+        id: order.id,
+        amount: order.amount,
+        couponCode: '',
+        createdAtMs: Date.now(),
+      },
+    }).catch(() => {});
+    logEvent('info', 'order_created', { noteId: apologyId, orderId: order.id, amount: order.amount, discountPercent: 0 });
 
     return NextResponse.json({
       orderId: order.id,

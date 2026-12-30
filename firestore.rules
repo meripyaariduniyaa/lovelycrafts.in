@@ -100,8 +100,15 @@ service cloud.firestore {
         data.creator_uid == prev.creator_uid &&
         data.is_paid == prev.is_paid &&
         data.created_at == prev.created_at &&
+        (!('pending_razorpay_order' in data) || data.pending_razorpay_order == prev.get('pending_razorpay_order', null)) &&
         // Size limits on user editable fields
         (!('recipient_name' in data) || (data.recipient_name is string && data.recipient_name.size() <= 200)) &&
+        (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 200)) &&
+        (!('receiverName' in data) || (data.receiverName is string && data.receiverName.size() <= 200)) &&
+        (!('themeId' in data) || data.themeId == null || (data.themeId is string && data.themeId.size() <= 64)) &&
+        (!('promises' in data) || (data.promises is list && data.promises.size() <= 6)) &&
+        (!('photos' in data) || (data.photos is list && data.photos.size() <= 3)) &&
+        (!('voiceNoteDurationSec' in data) || data.voiceNoteDurationSec == null || (data.voiceNoteDurationSec is number && data.voiceNoteDurationSec <= 35)) &&
         (!('custom_message' in data) || (data.custom_message is string && data.custom_message.size() <= 50000)) &&
         (!('image_urls' in data) || (data.image_urls is list && data.image_urls.size() <= 30));
     }

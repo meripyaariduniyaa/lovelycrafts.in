@@ -169,6 +169,15 @@ export default function RecipientExperienceWrapper({ note }) {
     router.refresh();
   }, [router]);
 
+  // "My 2027 Begins With You" owns its own opening, scenes, toast & final branding screen.
+  if (templateId === 'new-year-2027') {
+    return (
+      <div className="recipient-experience-container" style={{ width: '100%', minHeight: '100dvh' }}>
+        <TemplateRenderer note={normalized} isPreview={false} />
+      </div>
+    );
+  }
+
   // Server-enforced countdown lock: show only themed countdown screen with zero content.
   if (note?.isLocked === true) {
     return (

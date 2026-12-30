@@ -27,6 +27,16 @@ import {
   isBeforeValentineWeek,
   formatThemeCopy,
 } from '@/lib/seasonal-themes';
+import {
+  NEW_YEAR_2027_ID,
+  DEFAULT_WISHES,
+  WISH_ALTERNATIVES,
+  DEFAULT_PROMISES,
+  PROMISE_ALTERNATIVES,
+  DEFAULT_LOVE_NOTE,
+  WISH_LIMIT,
+  PROMISE_LIMIT,
+} from '@/lib/new-year-2027';
 
 /* ─────────────────────────────────────────────────────────
    TEMPLATE CONFIG
@@ -252,6 +262,8 @@ function CreatePageContent() {
     passcode: '',
     // v2 Mechanics & Extras (all optional)
     themeId: searchParams?.get('theme') || '',
+    nyWishes: { ...DEFAULT_WISHES },
+    nyPromises: [...DEFAULT_PROMISES],
     voiceNoteUrl: '',
     voiceNoteDurationSec: null,
     musicTrack: '',
@@ -490,9 +502,9 @@ function CreatePageContent() {
   // ── VALIDATE CURRENT STEP ──
   const validateStep = () => {
     const stepId = steps[stepIndex]?.id;
-    if (stepId === 'person_details') {
-      if (!form.recipientName.trim()) return 'Please enter their name.';
-      if (!form.senderName.trim()) return 'Please enter your name.';
+    if (stepId === 'person_details' || stepId === 'names') {
+      if (!form.senderName.trim()) return 'Please enter your name (sender).';
+      if (!form.recipientName.trim()) return 'Please enter their name (receiver).';
       if (selectedId === 'birthday' && !form.turningAge.trim()) return 'Please enter the turning age.';
     }
     if (stepId === 'who_are_they' && !form.relationshipType) return 'Please pick who they are to you.';
@@ -619,13 +631,34 @@ function CreatePageContent() {
             ? 'new-year'
             : null;
 
+      const isNY27 = selectedId === NEW_YEAR_2027_ID;
+      const nySender = form.senderName.trim();
+      const nyReceiver = form.recipientName.trim();
+      const nyPhotos = Array.isArray(form.images) ? form.images.filter((img) => typeof img === 'string').slice(0, 3) : [];
+      const nyWishes = {
+        health: (form.nyWishes?.health || '').trim() || DEFAULT_WISHES.health,
+        love: (form.nyWishes?.love || '').trim() || DEFAULT_WISHES.love,
+        success: (form.nyWishes?.success || '').trim() || DEFAULT_WISHES.success,
+      };
+      const nyPromises = DEFAULT_PROMISES.map((fallback, idx) => {
+        const val = form.nyPromises?.[idx];
+        return typeof val === 'string' && val.trim() ? val.trim() : fallback;
+      });
+
       const noteUpdate = {
-        recipient_name: form.recipientName.trim(),
-        custom_message: form.letter.trim(),
-        image_urls: Array.isArray(form.images) ? form.images.filter((img) => typeof img === 'string') : [],
+        recipient_name: nyReceiver,
+        custom_message: isNY27 ? (form.letter.trim() || DEFAULT_LOVE_NOTE) : form.letter.trim(),
+        image_urls: isNY27 ? nyPhotos : (Array.isArray(form.images) ? form.images.filter((img) => typeof img === 'string') : []),
         custom_details: Object.keys(customDetails).length > 0 ? customDetails : null,
         template: selectedId,
         themeId: resolvedThemeId,
+        ...(isNY27 ? {
+          senderName: nySender,
+          receiverName: nyReceiver,
+          wishes: nyWishes,
+          promises: nyPromises,
+          photos: nyPhotos,
+        } : {}),
         voice_note_url: voiceNoteUrl,
         voiceNoteUrl,
         voiceNoteDurationSec,
@@ -1612,6 +1645,14 @@ function StepContent({ stepId, templateId, form, setField, accent, setError }) {
   switch (stepId) {
     case 'person_details':
       return <StepPersonDetails templateId={templateId} form={form} setField={setField} accent={accent} />;
+    case 'names':
+      return <StepNY27Names form={form} setField={setField} />;
+    case 'wishes':
+      return <StepNY27Wishes form={form} setField={setField} />;
+    case 'promises':
+      return <StepNY27Promises form={form} setField={setField} />;
+    case 'photos_optional':
+      return <StepNY27Photos form={form} setField={setField} />;
     case 'who_are_they':
       return <StepWhoAreThey form={form} setField={setField} accent={accent} />;
     case 'quotation':
@@ -1640,6 +1681,187 @@ function StepContent({ stepId, templateId, form, setField, accent, setError }) {
     default:
       return null;
   }
+}
+
+/* ─────────────────────────────────────────────────────────
+   "MY 2027 BEGINS WITH YOU" — 4-STEP CREATOR FLOW
+───────────────────────────────────────────────────────── */
+function StepNY27Names({ form, setField }) {
+  return (
+    <div>
+      <StepHeader
+        icon="🎆"
+        title="Who is this New Year gift for?"
+        subtitle="Preview free before paying · Flat ₹99 (MRP ₹199) · typing just 2 names unlocks a complete preview."
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div>
+          <FieldLabel>Your name (sender) *</FieldLabel>
+          <TextInput
+            value={form.senderName}
+            onChange={(v) => setField('senderName', v.slice(0, 48))}
+            placeholder="e.g. Aarav"
+          />
+        </div>
+        <div>
+          <FieldLabel>Their name (receiver) *</FieldLabel>
+          <TextInput
+            value={form.recipientName}
+            onChange={(v) => setField('recipientName', v.slice(0, 48))}
+            placeholder="e.g. Meera"
+          />
+        </div>
+        <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b' }}>
+          We keep sender and receiver strictly separate everywhere — preview, scenes, and WhatsApp share.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StepNY27Wishes({ form, setField }) {
+  const [expanded, setExpanded] = useState(null);
+  const wishes = form.nyWishes || DEFAULT_WISHES;
+  const items = [
+    { key: 'health', label: 'Health Wish', emoji: '🌿' },
+    { key: 'love', label: 'Love Wish', emoji: '💗' },
+    { key: 'success', label: 'Success Wish', emoji: '✨' },
+  ];
+
+  const updateWish = (key, val) => {
+    setField('nyWishes', { ...wishes, [key]: val.slice(0, WISH_LIMIT) });
+  };
+
+  return (
+    <div>
+      <StepHeader
+        icon="✨"
+        title="3 Wishes for 2027"
+        subtitle="Already pre-filled. Keep them as-is, pick an English/Hinglish preset, or write your own."
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {items.map((item) => {
+          const val = wishes[item.key] ?? DEFAULT_WISHES[item.key];
+          return (
+            <div key={item.key} style={{ border: '1.5px solid #e2e8f0', borderRadius: '16px', padding: '12px', background: '#ffffff' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <strong style={{ fontSize: '0.88rem', color: '#0f172a' }}>{item.emoji} {item.label}</strong>
+                <button
+                  type="button"
+                  onClick={() => setExpanded(expanded === item.key ? null : item.key)}
+                  style={{ border: 'none', background: 'none', color: '#be123c', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', minHeight: '32px' }}
+                >
+                  {expanded === item.key ? 'Hide ideas' : 'More ideas'}
+                </button>
+              </div>
+              <TextArea
+                rows={3}
+                value={val}
+                onChange={(v) => updateWish(item.key, v)}
+                placeholder={DEFAULT_WISHES[item.key]}
+              />
+              <div style={{ textAlign: 'right', fontSize: '0.72rem', color: '#64748b', marginTop: '4px' }}>
+                {val.length}/{WISH_LIMIT}
+              </div>
+              {expanded === item.key && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+                  {WISH_ALTERNATIVES[item.key].map((alt, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => { updateWish(item.key, alt); setExpanded(null); }}
+                      style={{ textAlign: 'left', padding: '8px 10px', borderRadius: '10px', border: '1px solid #fecdd3', background: '#fff1f2', color: '#4c0519', fontSize: '0.78rem', cursor: 'pointer', minHeight: '44px' }}
+                    >
+                      {alt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function StepNY27Promises({ form, setField }) {
+  const promises = Array.isArray(form.nyPromises) && form.nyPromises.length === 6 ? form.nyPromises : DEFAULT_PROMISES;
+  const updatePromise = (idx, val) => {
+    const next = [...promises];
+    next[idx] = val.slice(0, PROMISE_LIMIT);
+    setField('nyPromises', next);
+  };
+
+  return (
+    <div>
+      <StepHeader
+        icon="🤝"
+        title="6 Promises for 2027"
+        subtitle="Keep these pre-filled lines, swap to Hinglish in one tap, or edit any card."
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {promises.map((val, idx) => (
+          <div key={idx} style={{ border: '1.5px solid #e2e8f0', borderRadius: '14px', padding: '10px 12px', background: '#ffffff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>Promise {idx + 1}</span>
+              <button
+                type="button"
+                onClick={() => updatePromise(idx, PROMISE_ALTERNATIVES[idx])}
+                style={{ border: 'none', background: 'none', color: '#9f1239', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Use Hinglish
+              </button>
+            </div>
+            <TextInput
+              value={val}
+              onChange={(v) => updatePromise(idx, v)}
+              placeholder={DEFAULT_PROMISES[idx]}
+            />
+            <div style={{ textAlign: 'right', fontSize: '0.7rem', color: '#64748b', marginTop: '2px' }}>
+              {val.length}/{PROMISE_LIMIT}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StepNY27Photos({ form, setField }) {
+  const photos = Array.isArray(form.images) ? form.images : [];
+  return (
+    <div>
+      <StepHeader
+        icon="📸"
+        title="Add up to 3 photos (optional)"
+        subtitle="Photos are optional before payment. If you skip, the photo scene is cleanly hidden."
+      />
+      <CloudinaryUpload
+        images={photos}
+        setImages={(imgs) => setField('images', Array.isArray(imgs) ? imgs.slice(0, 3) : [])}
+        maxImages={3}
+      />
+      <button
+        type="button"
+        onClick={() => setField('images', [])}
+        style={{
+          marginTop: '14px',
+          width: '100%',
+          minHeight: '44px',
+          borderRadius: '999px',
+          border: '1px solid #cbd5e1',
+          background: '#ffffff',
+          color: '#475569',
+          fontWeight: 700,
+          fontSize: '0.88rem',
+          cursor: 'pointer',
+        }}
+      >
+        Skip for now
+      </button>
+    </div>
+  );
 }
 
 /* ─────────────────────────────────────────────────────────

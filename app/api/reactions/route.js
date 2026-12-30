@@ -1,9 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { logEvent } from '@/lib/logger';
 
 export async function POST(request) {
   try {
+    const limited = await enforceRateLimit(request, { route: 'reactions', limit: 30, windowMs: 60_000 });
+    if (limited) {
+      logEvent('warn', 'rate_limited', { route: 'reactions' });
+      return limited;
+    }
     const { noteId, action, reactionEmoji, reactionLabel, reactionMessage, feedbackRating, feedbackEmoji, feedbackComment } = await request.json();
 
     if (!noteId) {

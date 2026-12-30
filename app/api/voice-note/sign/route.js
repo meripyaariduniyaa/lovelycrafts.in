@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { logEvent } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -19,6 +21,11 @@ function sanitizeGiftId(raw) {
  * CLOUDINARY_API_SECRET are not set so the client can fall back to unsigned uploads.
  */
 export async function POST(request) {
+  const limited = await enforceRateLimit(request, { route: 'voice-note-sign', limit: 10, windowMs: 60_000 });
+  if (limited) {
+    logEvent('warn', 'rate_limited', { route: 'voice-note-sign' });
+    return limited;
+  }
   const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
   const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
   const cloudName =

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { logEvent } from '@/lib/logger';
 import { calculateEffectiveTierAndRate, commissionForAmount, normalizeCode } from '@/lib/creator-club';
 import { disableOrganicRetentionCoupon } from '@/lib/coupons';
 import { createAutoInvoice } from '@/lib/finance';
@@ -117,6 +118,7 @@ export async function POST(request) {
             paid_at: FieldValue.serverTimestamp(),
           });
         }
+        logEvent('info', 'webhook_idempotent_skip', { noteId: apologyId, orderId: razorpay_order_id || null, event });
         return NextResponse.json({ status: 'ok', handled: true, duplicate: true, event });
       }
 
@@ -173,6 +175,7 @@ export async function POST(request) {
       });
 
       if (!createdOrder) {
+        logEvent('info', 'webhook_idempotent_skip', { noteId: apologyId, orderId: razorpay_order_id || null, event });
         return NextResponse.json({ status: 'ok', handled: true, duplicate: true, event });
       }
 

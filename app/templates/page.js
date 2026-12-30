@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { templates } from '@/lib/templates';
+import { getTemplatePricing, DEFAULT_PRICING } from '@/lib/pricing';
 import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '@/lib/seo';
 import GoogleAd from '@/components/GoogleAd';
 import TemplatesCatalog from '@/components/TemplatesCatalog';
+
+export const revalidate = 60;
 
 
 export const metadata = {
@@ -40,7 +43,14 @@ export const metadata = {
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
 };
 
-export default function TemplatesPage() {
+export default async function TemplatesPage() {
+  let initialPricing = DEFAULT_PRICING;
+  try {
+    initialPricing = await getTemplatePricing();
+  } catch {
+    initialPricing = DEFAULT_PRICING;
+  }
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
@@ -128,7 +138,7 @@ export default function TemplatesPage() {
             </div>
             <p className="templates-subtitle">Each experience is made to be opened, tapped, and felt. Pick one, add your memories, then send the finished link.</p>
           </div>
-          <TemplatesCatalog templates={templates} />
+          <TemplatesCatalog templates={templates} initialPricing={initialPricing} />
         </section>
 
         <section className="templates-how-it-works" aria-labelledby="how-your-gift-is-made">

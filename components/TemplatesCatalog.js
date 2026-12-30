@@ -8,7 +8,7 @@ import { springs } from '@/lib/motion';
 import PreviewDemoButton from '@/components/PreviewDemoButton';
 import { triggerHaptic } from '@/lib/haptics';
 import TemplateClayIcon, { ClayActionIcon } from '@/components/TemplateClayIcon';
-import { isNewYearVisible } from '@/lib/seasonal-themes';
+import { isNewYear2027Visible } from '@/lib/new-year-2027';
 
 const ALL_CATEGORY = 'All experiences';
 
@@ -19,13 +19,13 @@ const SORT_OPTIONS = [
   { value: 'name', label: 'Name: A to Z' },
 ];
 
-export default function TemplatesCatalog({ templates }) {
+export default function TemplatesCatalog({ templates, initialPricing = {} }) {
   const pathname = usePathname();
   const [activeCategory, setActiveCategory] = useState(ALL_CATEGORY);
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('featured');
   const [urlReady, setUrlReady] = useState(false);
-  const [dynamicPricing, setDynamicPricing] = useState({});
+  const [dynamicPricing, setDynamicPricing] = useState(initialPricing);
   const [showSortSheet, setShowSortSheet] = useState(false);
 
   // Fetch live pricing from API
@@ -82,9 +82,10 @@ export default function TemplatesCatalog({ templates }) {
   const normalizedQuery = query.trim().toLowerCase();
   
   const visibleTemplates = useMemo(() => {
-    const showNewYear = isNewYearVisible();
+    const showNewYear = isNewYear2027Visible();
     const filtered = templates.filter((template) => {
-      if (template.id === 'new-year' && !showNewYear) return false;
+      if (template.id === 'new-year') return false;
+      if (template.id === 'new-year-2027' && !showNewYear) return false;
       const matchesCategory = activeCategory === ALL_CATEGORY || template.category === activeCategory;
       const searchableText = [
         template.title,
@@ -317,8 +318,8 @@ export default function TemplatesCatalog({ templates }) {
         <div className="templates-grid">
           {visibleTemplates.map((template) => {
             const pricing = dynamicPricing[template.id] || {};
-            const activePrice = pricing.price ?? template.price ?? 199;
-            const activeBasePrice = pricing.basePrice ?? template.basePrice ?? 499;
+            const activePrice = pricing.price ?? template.price ?? 99;
+            const activeBasePrice = pricing.basePrice ?? template.basePrice ?? 199;
             const activeBadge = pricing.badge || template.badge;
             const isAvailable = pricing.enabled !== false;
 

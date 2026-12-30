@@ -9,6 +9,7 @@ import { disableOrganicRetentionCoupon, resolveCoupon } from '@/lib/coupons';
 import { getTemplatePrice } from '@/lib/pricing';
 import { createSettlementOrderId, verifyHmacSha256Signature } from '@/lib/razorpay-security';
 import { sendReceipt } from '@/lib/email';
+import { logEvent } from '@/lib/logger';
 
 export async function POST(request) {
   try {
@@ -290,6 +291,7 @@ export async function POST(request) {
       return NextResponse.json({ ok: true, orderId: orderRef.id, duplicate: true });
     }
     if (settlementOutcome === 'already-paid') {
+      logEvent('info', 'payment_already_settled', { noteId: apologyId, orderId: paymentOrderId || null });
       return NextResponse.json({ error: 'This gift has already been paid.' }, { status: 409 });
     }
     if (settlementOutcome === 'missing-note') {

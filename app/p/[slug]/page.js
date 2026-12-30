@@ -92,6 +92,13 @@ export default async function CustomLinkPage({ params }) {
     custom_details: apology.custom_details || null,
     template: apology.template || 'default',
     themeId: apology.themeId || null,
+    senderName: apology.senderName || apology.custom_details?.sender_name || '',
+    receiverName: apology.receiverName || apology.recipient_name || '',
+    wishes: apology.wishes || null,
+    promises: Array.isArray(apology.promises) ? apology.promises : null,
+    photos: Array.isArray(apology.photos)
+      ? apology.photos.map((img) => (typeof img === 'string' ? optimizeGiftImage(img, 1080) : img))
+      : null,
     custom_slug: apology.custom_slug || null,
     is_paid: apology.is_paid || false,
     voiceNoteUrl,
