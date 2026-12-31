@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Script from 'next/script';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import TemplateRenderer from '@/components/templates/TemplateRenderer';
@@ -25,6 +26,9 @@ function PreviewContent() {
   const [loading, setLoading] = useState(true);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [pricing, setPricing] = useState(null);
+  const [payBusy, setPayBusy] = useState(false);
+  const [payError, setPayError] = useState('');
+  const [geoState, setGeoState] = useState({ code: '', name: '' });
 
   useEffect(() => {
     fetch('/api/pricing')
@@ -33,7 +37,88 @@ function PreviewContent() {
         if (data?.success && data.pricing) setPricing(data.pricing);
       })
       .catch(() => {});
+
+    fetch('/api/geo', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((geo) => {
+        if (geo?.stateCode) {
+          setGeoState({
+            code: String(geo.stateCode).padStart(2, '0'),
+            name: String(geo.stateName || geo.region || ''),
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleInstantPay = async () => {
+    if (!id || !note) return;
+    setPayBusy(true);
+    setPayError('');
+    try {
+      if (!window.Razorpay) {
+        router.push(`/checkout?id=${encodeURIComponent(id)}`);
+        return;
+      }
+      const res = await fetch('/api/razorpay/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apologyId: id,
+          couponCode: '',
+          buyerName: note.custom_details?.sender_name || '',
+          buyerStateCode: geoState.code,
+          buyerStateName: geoState.name,
+        }),
+      });
+      const order = await res.json().catch(() => ({}));
+      if (!res.ok || order.free) {
+        router.push(`/checkout?id=${encodeURIComponent(id)}`);
+        return;
+      }
+
+      const checkout = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: 'LovelyCrafts',
+        description: `Private gift${note?.recipient_name ? ` for ${note.recipient_name}` : ''}`,
+        order_id: order.orderId,
+        prefill: { name: note.custom_details?.sender_name || undefined },
+        theme: { color: '#a83d46' },
+        handler: async (payment) => {
+          try {
+            const verify = await fetch('/api/razorpay/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                apologyId: id,
+                ...payment,
+                buyerName: note.custom_details?.sender_name || '',
+                buyerStateCode: geoState.code,
+                buyerStateName: geoState.name,
+              }),
+            });
+            const result = await verify.json().catch(() => ({}));
+            if (!verify.ok) throw new Error(result.error || 'Payment verification failed.');
+            router.push(`/success?id=${encodeURIComponent(id)}`);
+          } catch (err) {
+            setPayError(err.message);
+            setPayBusy(false);
+          }
+        },
+        modal: { ondismiss: () => setPayBusy(false) },
+      });
+      checkout.on('payment.failed', (failure) => {
+        setPayError(failure.error?.description || 'Payment failed. Please try again.');
+        setPayBusy(false);
+      });
+      checkout.open();
+    } catch (err) {
+      setPayError(err.message || 'Unable to start payment.');
+      setPayBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!id) { setLoading(false); return; }
@@ -72,6 +157,7 @@ function PreviewContent() {
 
   return (
     <main className="gift-preview-page">
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
       <div className="preview-heading">
         <span className="preview-kicker">STEP 2 · PREVIEW</span>
         <h1>See your gift before checkout</h1>
@@ -119,13 +205,33 @@ function PreviewContent() {
             <li>100% private until you share the gift link</li>
             <li>Interactive recipient reaction box &amp; live dashboard</li>
           </ul>
-          <Link className="preview-checkout-button" href={`/checkout?id=${encodeURIComponent(id)}`}>
-            <span>Continue to checkout</span>
+          {payError && (
+            <p style={{ margin: '0 0 0.75rem', padding: '0.55rem 0.75rem', borderRadius: '10px', background: '#fef2f2', border: '1px solid #fecaca', color: '#a32e2e', fontSize: '0.82rem' }}>
+              {payError}
+            </p>
+          )}
+          <button
+            type="button"
+            className="preview-checkout-button"
+            style={{ border: 'none', cursor: payBusy ? 'wait' : 'pointer', opacity: payBusy ? 0.7 : 1 }}
+            disabled={payBusy}
+            onClick={handleInstantPay}
+          >
+            <span>{payBusy ? 'Opening secure payment…' : `Unlock & Share · ₹${templatePrice}`}</span>
             <span>→</span>
-          </Link>
-          <Link className="preview-edit-link" href={`/create?template=${encodeURIComponent(note.template || 'proposal')}&noteId=${encodeURIComponent(id)}`}>
-            ← Edit this gift
-          </Link>
+          </button>
+          <p style={{ textAlign: 'center', fontSize: '0.74rem', color: '#78695f', margin: '0.55rem 0 0' }}>
+            GPay · PhonePe · Paytm · Cards · Instant link
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '0.9rem', fontSize: '0.84rem' }}>
+            <Link className="preview-edit-link" style={{ marginTop: 0 }} href={`/checkout?id=${encodeURIComponent(id)}`}>
+              Have a coupon?
+            </Link>
+            <span style={{ color: '#cbb9a9' }}>·</span>
+            <Link className="preview-edit-link" style={{ marginTop: 0 }} href={`/create?template=${encodeURIComponent(note.template || 'proposal')}&noteId=${encodeURIComponent(id)}`}>
+              ← Edit gift
+            </Link>
+          </div>
         </aside>
       </div>
 

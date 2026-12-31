@@ -14,7 +14,7 @@ export async function POST(request) {
     const adminDb = getAdminDb();
     const limited = await enforceRateLimit(request, {
       route: 'razorpay-create-order',
-      limit: 10,
+      limit: 30,
       windowMs: 60_000,
       db: adminDb,
     });

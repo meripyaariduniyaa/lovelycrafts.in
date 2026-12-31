@@ -14,7 +14,7 @@ function cashfreeConfig() {
     clientSecret,
     mode,
     apiBase: mode === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg',
-    apiVersion: process.env.CASHFREE_API_VERSION || '2023-08-01',
+    apiVersion: process.env.CASHFREE_API_VERSION || '2025-01-01',
   };
 }
 

@@ -11,7 +11,7 @@ export async function POST(request) {
     const adminDb = getAdminDb();
     const limited = await enforceRateLimit(request, {
       route: 'checkout-quote',
-      limit: 15,
+      limit: 60,
       windowMs: 60_000,
       db: adminDb,
     });
