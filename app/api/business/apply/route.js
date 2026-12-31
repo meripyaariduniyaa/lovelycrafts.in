@@ -1,10 +1,22 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { validateApplicationInput, APPLICATION_STATUSES, normalizeSlug, buildAuditLog } from '@/lib/business';
+import { checkRateLimit, isHoneypotTriggered, isSuspiciousScraper } from '@/lib/bot-guard';
 
 export async function POST(request) {
   try {
+    const rl = checkRateLimit(request, { bucket: 'biz_apply', limit: 5, windowSeconds: 600 });
+    if (!rl.allowed) return rl.response;
+
+    const ua = request.headers.get('user-agent') || '';
+    if (isSuspiciousScraper(ua)) {
+      return NextResponse.json({ success: true }, { status: 201 });
+    }
+
     const body = await request.json();
+    if (isHoneypotTriggered(body)) {
+      return NextResponse.json({ success: true }, { status: 201 });
+    }
     const validation = validateApplicationInput(body);
 
     if (!validation.isValid) {
