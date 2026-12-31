@@ -483,7 +483,7 @@ export default function BusinessLandingClient() {
                 <div className="price-block">
                   <div className="price-number-row">
                     <span className="currency">₹</span>
-                    <span className="price-amount">2,499</span>
+                    <span className="price-amount">4,999</span>
                     <span className="price-period">+ applicable GST / month</span>
                   </div>
                   <p className="price-subtext">Includes <strong>20 celebration credits</strong> every month</p>
@@ -491,7 +491,7 @@ export default function BusinessLandingClient() {
 
                 <div className="additional-credit-pill">
                   <span className="pill-label">Need more celebrations?</span>
-                  <span className="pill-value">₹99 + GST</span>
+                  <span className="pill-value">₹59 + GST</span>
                   <span className="pill-desc">per additional credit</span>
                 </div>
               </div>
@@ -575,9 +575,9 @@ export default function BusinessLandingClient() {
                   <p>
                     A 35-person team celebrates <strong>35 occasions</strong> this month:
                     <br />
-                    <code>Base Plan (includes 20 credits) = ₹2,499</code> + <code>15 extra credits @ ₹99 = ₹1,485</code>
+                    <code>Base Plan (includes 20 credits) = ₹4,999</code> + <code>15 extra credits @ ₹59 = ₹885</code>
                     <br />
-                    <strong>Total Monthly Invoice: ₹3,984 + applicable GST</strong> (No hidden fees).
+                    <strong>Total Monthly Invoice: ₹5,884 + applicable GST</strong> (No hidden fees).
                   </p>
                 </div>
               </div>
